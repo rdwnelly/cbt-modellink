@@ -1,0 +1,525 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  BackHandler,
+  ActivityIndicator,
+  Modal,
+  TextInput,
+} from 'react-native';
+import { WebView } from 'react-native-webview';
+import { StatusBar } from 'expo-status-bar';
+import { kiosk } from '../services/kiosk';
+import { violationService } from '../services/violation';
+import { api } from '../services/api';
+import ViolationOverlay from '../components/ViolationOverlay';
+import TokenModal from '../components/TokenModal';
+import { THEME, VIOLATION_TYPES } from '../utils/constants';
+
+// Injected JavaScript untuk memblokir seleksi teks, copy/paste, klik kanan, dan mendeteksi submission
+const INJECTED_SECURITY_JS = `
+  (function() {
+    // 1. Blokir Context Menu / Klik Kanan / Long Press
+    document.addEventListener('contextmenu', function(e) {
+      e.preventDefault();
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'text_search', desc: 'Percobaan context menu / pencarian teks' }));
+      return false;
+    }, true);
+
+    // 2. Blokir Text Selection
+    var style = document.createElement('style');
+    style.innerHTML = '* { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; } input, textarea { -webkit-user-select: text !important; user-select: text !important; }';
+    document.head.appendChild(style);
+
+    // 3. Blokir Copy, Cut, Paste
+    document.addEventListener('copy', function(e) {
+      e.preventDefault();
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'copy_paste', desc: 'Percobaan menyalin teks' }));
+      return false;
+    }, true);
+
+    document.addEventListener('cut', function(e) {
+      e.preventDefault();
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'copy_paste', desc: 'Percobaan memotong teks' }));
+      return false;
+    }, true);
+
+    document.addEventListener('paste', function(e) {
+      e.preventDefault();
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'copy_paste', desc: 'Percobaan menempel teks' }));
+      return false;
+    }, true);
+
+    // 4. Deteksi Submission Google Form
+    var pollTimer = setInterval(function() {
+      var bodyText = document.body ? (document.body.innerText || '') : '';
+      if (
+        bodyText.indexOf('Tanggapan Anda telah direkam') !== -1 ||
+        bodyText.indexOf('Your response has been recorded') !== -1 ||
+        bodyText.indexOf('Terima kasih telah mengisi formulir') !== -1 ||
+        bodyText.indexOf('Jawaban Anda telah terkirim') !== -1
+      ) {
+        clearInterval(pollTimer);
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'form_submitted' }));
+      }
+    }, 1000);
+  })();
+  true;
+`;
+
+export default function ExamScreen({ sessionData, onExamCompleted }) {
+  const [violationCount, setViolationCount] = useState(0);
+  const [maxViolations, setMaxViolations] = useState(
+    sessionData?.securityPolicy?.max_violations || 5
+  );
+  const [isLocked, setIsLocked] = useState(false);
+  const [activeViolation, setActiveViolation] = useState(null);
+  const [showExitModal, setShowExitModal] = useState(false);
+  const [webViewLoading, setWebViewLoading] = useState(true);
+
+  // Locked unlock token state
+  const [unlockCode, setUnlockCode] = useState('');
+  const [unlockLoading, setUnlockLoading] = useState(false);
+  const [unlockError, setUnlockError] = useState('');
+
+  const webViewRef = useRef(null);
+  const overlayTimer = useRef(null);
+
+  // Setup Kiosk Mode & Security monitoring
+  useEffect(() => {
+    // 1. Nyalakan Kiosk Mode
+    kiosk.enableKioskMode();
+
+    // 2. Mulai deteksi pelanggaran sistem (AppState, screenshot)
+    violationService.startMonitoring({
+      studentSessionId: sessionData?.studentSessionId,
+      examSessionId: sessionData?.examSessionId,
+      onViolation: (type, desc) => {
+        handleViolationTriggered(type, desc);
+      },
+    });
+
+    // 3. Intercept Android Hardware Back Button
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
+      handleViolationTriggered(
+        VIOLATION_TYPES.OTHER,
+        'Percobaan menekan tombol kembali (Back)'
+      );
+      return true; // Cegah keluar
+    });
+
+    return () => {
+      backHandler.remove();
+      violationService.stopMonitoring();
+      if (overlayTimer.current) clearTimeout(overlayTimer.current);
+    };
+  }, [sessionData]);
+
+  // Handler saat terjadi pelanggaran
+  const handleViolationTriggered = (type, desc) => {
+    setViolationCount((prev) => {
+      const nextCount = prev + 1;
+      if (nextCount >= maxViolations) {
+        setIsLocked(true);
+      }
+      return nextCount;
+    });
+
+    setActiveViolation({ type, desc });
+    if (overlayTimer.current) clearTimeout(overlayTimer.current);
+    overlayTimer.current = setTimeout(() => {
+      setActiveViolation(null);
+    }, 3000);
+  };
+
+  // Handler pesan dari WebView (JavaScript injected)
+  const handleWebViewMessage = (event) => {
+    try {
+      const data = JSON.parse(event.nativeEvent.data);
+      if (data.type === 'form_submitted') {
+        // Google Form selesai dikirim
+        handleCompleteExam();
+      } else if (data.type === 'copy_paste' || data.type === 'text_search') {
+        handleViolationTriggered(data.type, data.desc);
+      }
+    } catch (e) {
+      console.warn('Error parsing WebView message:', e);
+    }
+  };
+
+  const handleCompleteExam = () => {
+    kiosk.disableKioskMode();
+    violationService.stopMonitoring();
+    if (onExamCompleted) {
+      onExamCompleted();
+    }
+  };
+
+  // Validasi token buka kunci saat sesi terkunci
+  const handleUnlockExam = async () => {
+    if (!unlockCode.trim()) return;
+    setUnlockLoading(true);
+    setUnlockError('');
+
+    try {
+      await api.validateToken({
+        code: unlockCode.trim(),
+        studentSessionId: sessionData?.studentSessionId,
+        examSessionId: sessionData?.examSessionId,
+      });
+
+      // Berhasil dibuka
+      setIsLocked(false);
+      setViolationCount(0);
+      setUnlockCode('');
+    } catch (err) {
+      setUnlockError(err.message || 'Token tidak valid.');
+    } finally {
+      setUnlockLoading(false);
+    }
+  };
+
+  // Validasi token keluar awal
+  const handleExitTokenSubmit = async (code) => {
+    const res = await api.validateToken({
+      code,
+      studentSessionId: sessionData?.studentSessionId,
+      examSessionId: sessionData?.examSessionId,
+    });
+
+    if (res.tokenType === 'exit' || res.success) {
+      handleCompleteExam();
+    }
+  };
+
+  // URL Google Form
+  const getGoogleFormUrl = () => {
+    let url = sessionData?.googleFormUrl || '';
+    if (!url) return '';
+    if (!url.includes('embedded=true')) {
+      url += (url.includes('?') ? '&' : '?') + 'embedded=true';
+    }
+    return url;
+  };
+
+  return (
+    <View style={styles.container}>
+      <StatusBar hidden />
+
+      {/* Violation Floating Alert */}
+      <ViolationOverlay
+        visible={!!activeViolation && !isLocked}
+        type={activeViolation?.type}
+        count={violationCount}
+        max={maxViolations}
+      />
+
+      {/* Top Exam Navigation Bar */}
+      <View style={styles.topBar}>
+        <View style={styles.topInfo}>
+          <Text style={styles.examTitle} numberOfLines={1}>
+            {sessionData?.examTitle || 'Ujian CBT E School'}
+          </Text>
+          <View style={styles.metaRow}>
+            <View style={styles.kioskBadge}>
+              <Text style={styles.kioskBadgeText}>🔒 KIOSK AKTIF</Text>
+            </View>
+            <View
+              style={[
+                styles.violationBadge,
+                violationCount > 0 && styles.violationBadgeAlert,
+              ]}
+            >
+              <Text style={styles.violationBadgeText}>
+                Pelanggaran: {violationCount}/{maxViolations}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <TouchableOpacity
+          style={styles.exitBtn}
+          onPress={() => setShowExitModal(true)}
+        >
+          <Text style={styles.exitBtnText}>Keluar</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Google Form WebView */}
+      <View style={styles.webViewContainer}>
+        {getGoogleFormUrl() ? (
+          <WebView
+            ref={webViewRef}
+            source={{ uri: getGoogleFormUrl() }}
+            injectedJavaScript={INJECTED_SECURITY_JS}
+            onMessage={handleWebViewMessage}
+            onLoadEnd={() => setWebViewLoading(false)}
+            javaScriptEnabled={true}
+            domStorageEnabled={true}
+            allowsFullscreenVideo={false}
+            overScrollMode="never"
+            bounces={false}
+            style={styles.webView}
+          />
+        ) : (
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyText}>URL Formulir Ujian Tidak Tersedia.</Text>
+          </View>
+        )}
+
+        {webViewLoading && (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={THEME.primary} />
+            <Text style={styles.loadingText}>Memuat Soal Ujian...</Text>
+          </View>
+        )}
+      </View>
+
+      {/* Locked Screen Modal */}
+      <Modal visible={isLocked} transparent={false} animationType="fade">
+        <View style={styles.lockedContainer}>
+          <View style={styles.lockedCard}>
+            <Text style={styles.lockedIcon}>🔒</Text>
+            <Text style={styles.lockedTitle}>Sesi Anda Terkunci</Text>
+            <Text style={styles.lockedDesc}>
+              Batas pelanggaran telah tercapai ({violationCount}/{maxViolations}).
+              Hubungi guru pengawas untuk meminta kode token buka kunci.
+            </Text>
+
+            <TextInput
+              style={styles.unlockInput}
+              placeholder="KODE TOKEN GURU"
+              placeholderTextColor="#94a3b8"
+              value={unlockCode}
+              onChangeText={(t) => setUnlockCode(t.toUpperCase())}
+              autoCapitalize="characters"
+              maxLength={8}
+            />
+
+            {unlockError ? (
+              <Text style={styles.unlockErrorText}>⚠️ {unlockError}</Text>
+            ) : null}
+
+            <TouchableOpacity
+              style={[
+                styles.unlockBtn,
+                (!unlockCode.trim() || unlockLoading) && styles.unlockBtnDisabled,
+              ]}
+              onPress={handleUnlockExam}
+              disabled={!unlockCode.trim() || unlockLoading}
+            >
+              {unlockLoading ? (
+                <ActivityIndicator color="#ffffff" size="small" />
+              ) : (
+                <Text style={styles.unlockBtnText}>Buka Kunci Sesi</Text>
+              )}
+            </TouchableOpacity>
+
+            <View style={styles.waitingTeacherBox}>
+              <ActivityIndicator size="small" color="#64748b" />
+              <Text style={styles.waitingTeacherText}>
+                Menunggu guru mereset dari Dashboard...
+              </Text>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Exit Token Modal */}
+      <TokenModal
+        visible={showExitModal}
+        onClose={() => setShowExitModal(false)}
+        onSubmit={handleExitTokenSubmit}
+        title="Izin Keluar Ujian"
+        subtitle="Masukkan token keluar dari guru pengawas untuk mengakhiri Kiosk Mode."
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#0f172a',
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#1e293b',
+    paddingTop: 12,
+    paddingBottom: 10,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#334155',
+  },
+  topInfo: {
+    flex: 1,
+    marginRight: 12,
+  },
+  examTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+  kioskBadge: {
+    backgroundColor: '#0369a1',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  kioskBadgeText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  violationBadge: {
+    backgroundColor: '#334155',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  violationBadgeAlert: {
+    backgroundColor: '#dc2626',
+  },
+  violationBadgeText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  exitBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  exitBtnText: {
+    color: '#f8fafc',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  webViewContainer: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+  },
+  webView: {
+    flex: 1,
+  },
+  loadingContainer: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#f8fafc',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 13,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  emptyText: {
+    color: '#64748b',
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  lockedContainer: {
+    flex: 1,
+    backgroundColor: '#fee2e2',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  lockedCard: {
+    width: '100%',
+    maxWidth: 400,
+    backgroundColor: '#ffffff',
+    borderRadius: 24,
+    padding: 28,
+    alignItems: 'center',
+    shadowColor: '#dc2626',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  lockedIcon: {
+    fontSize: 48,
+    marginBottom: 8,
+  },
+  lockedTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#991b1b',
+    marginBottom: 8,
+  },
+  lockedDesc: {
+    fontSize: 13,
+    color: '#b91c1c',
+    textAlign: 'center',
+    lineHeight: 18,
+    marginBottom: 20,
+  },
+  unlockInput: {
+    width: '100%',
+    height: 52,
+    borderWidth: 1.5,
+    borderColor: '#fca5a5',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: 4,
+    textAlign: 'center',
+    color: '#991b1b',
+    backgroundColor: '#fef2f2',
+    marginBottom: 12,
+  },
+  unlockErrorText: {
+    color: '#dc2626',
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 12,
+  },
+  unlockBtn: {
+    width: '100%',
+    height: 50,
+    backgroundColor: '#dc2626',
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  unlockBtnDisabled: {
+    opacity: 0.6,
+  },
+  unlockBtnText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  waitingTeacherBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 20,
+  },
+  waitingTeacherText: {
+    color: '#64748b',
+    fontSize: 12,
+  },
+});

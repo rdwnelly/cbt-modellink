@@ -1,0 +1,507 @@
+'use client';
+
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useParams } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
+import { VIOLATION_LABELS } from '@/lib/constants';
+import styles from './page.module.css';
+
+export default function UjianPage() {
+  const params = useParams();
+  const sessionId = params.sessionId;
+
+  const [sessionData, setSessionData] = useState(null);
+  const [status, setStatus] = useState('loading'); // loading, active, locked, completed, error
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [warning, setWarning] = useState(null);
+  const [violationCount, setViolationCount] = useState(0);
+  const [maxViolations, setMaxViolations] = useState(5);
+  const [offlineQueue, setOfflineQueue] = useState([]);
+  const [isOnline, setIsOnline] = useState(true);
+  const [unlockToken, setUnlockToken] = useState('');
+  const [submittingToken, setSubmittingToken] = useState(false);
+  const [tokenError, setTokenError] = useState('');
+  const [tokenSuccess, setTokenSuccess] = useState('');
+
+  const iframeRef = useRef(null);
+  const containerRef = useRef(null);
+  const warningTimeoutRef = useRef(null);
+
+  // Fetch session data
+  useEffect(() => {
+    fetchSessionData();
+  }, [sessionId]);
+
+  // Setup violation detection
+  useEffect(() => {
+    if (status !== 'active') return;
+
+    const handlers = [];
+
+    // 1. Tab Switch / Visibility Change Detection
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        reportViolation('tab_switch', 'Siswa meninggalkan tab ujian');
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    handlers.push(() => document.removeEventListener('visibilitychange', handleVisibilityChange));
+
+    // 2. Window Blur / Focus Detection
+    const handleBlur = () => {
+      reportViolation('tab_switch', 'Jendela ujian kehilangan fokus');
+    };
+    window.addEventListener('blur', handleBlur);
+    handlers.push(() => window.removeEventListener('blur', handleBlur));
+
+    // 3. Fullscreen Exit Detection
+    const handleFullscreenChange = () => {
+      if (!document.fullscreenElement) {
+        setIsFullscreen(false);
+        reportViolation('exit_fullscreen', 'Siswa keluar dari mode layar penuh');
+      }
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    handlers.push(() => document.removeEventListener('fullscreenchange', handleFullscreenChange));
+
+    // 4. Window Resize Detection
+    let resizeTimeout;
+    const handleResize = () => {
+      clearTimeout(resizeTimeout);
+      resizeTimeout = setTimeout(() => {
+        if (!document.fullscreenElement) {
+          reportViolation('window_resize', 'Ukuran jendela diubah');
+        }
+      }, 500);
+    };
+    window.addEventListener('resize', handleResize);
+    handlers.push(() => {
+      window.removeEventListener('resize', handleResize);
+      clearTimeout(resizeTimeout);
+    });
+
+    // 5. Copy/Paste Prevention
+    const handleCopy = (e) => {
+      if (!sessionData?.securityPolicy?.allow_copy_paste) {
+        e.preventDefault();
+        reportViolation('copy_paste', 'Upaya menyalin teks');
+      }
+    };
+    const handlePaste = (e) => {
+      if (!sessionData?.securityPolicy?.allow_copy_paste) {
+        e.preventDefault();
+        reportViolation('copy_paste', 'Upaya menempel teks');
+      }
+    };
+    document.addEventListener('copy', handleCopy);
+    document.addEventListener('paste', handlePaste);
+    document.addEventListener('cut', handleCopy);
+    handlers.push(() => {
+      document.removeEventListener('copy', handleCopy);
+      document.removeEventListener('paste', handlePaste);
+      document.removeEventListener('cut', handleCopy);
+    });
+
+    // 6. Right-click Prevention
+    const handleContextMenu = (e) => {
+      e.preventDefault();
+    };
+    document.addEventListener('contextmenu', handleContextMenu);
+    handlers.push(() => document.removeEventListener('contextmenu', handleContextMenu));
+
+    // 7. Text Selection Prevention
+    const handleSelectStart = (e) => {
+      if (!sessionData?.securityPolicy?.allow_copy_paste) {
+        // Allow selection in iframe for form interaction
+        if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+          e.preventDefault();
+        }
+      }
+    };
+    document.addEventListener('selectstart', handleSelectStart);
+    handlers.push(() => document.removeEventListener('selectstart', handleSelectStart));
+
+    // 8. Keyboard Shortcut Prevention
+    const handleKeyDown = (e) => {
+      // Prevent Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+A
+      if ((e.ctrlKey || e.metaKey) && ['c', 'v', 'x', 'a'].includes(e.key.toLowerCase())) {
+        if (!sessionData?.securityPolicy?.allow_copy_paste) {
+          e.preventDefault();
+          reportViolation('copy_paste', `Pintasan keyboard: Ctrl+${e.key.toUpperCase()}`);
+        }
+      }
+      // Prevent F12 (DevTools)
+      if (e.key === 'F12') {
+        e.preventDefault();
+      }
+      // Prevent Ctrl+Shift+I (DevTools)
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'I') {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    handlers.push(() => document.removeEventListener('keydown', handleKeyDown));
+
+    // 9. Online/Offline Detection
+    const handleOnline = () => {
+      setIsOnline(true);
+      syncOfflineQueue();
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    handlers.push(() => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    });
+
+    // 10. Keep screen awake (via Wake Lock API if available)
+    let wakeLock = null;
+    const requestWakeLock = async () => {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (err) {
+        // Wake Lock not supported or failed
+      }
+    };
+    requestWakeLock();
+    handlers.push(() => {
+      if (wakeLock) wakeLock.release();
+    });
+
+    // Cleanup
+    return () => {
+      handlers.forEach(cleanup => cleanup());
+    };
+  }, [status, sessionData]);
+
+  // Listen for real-time status changes (locked by teacher, reset, etc.)
+  useEffect(() => {
+    if (!sessionId || status === 'loading') return;
+
+    const supabase = createClient();
+    const channel = supabase
+      .channel('session-status')
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'student_sessions',
+          filter: `id=eq.${sessionId}`,
+        },
+        (payload) => {
+          if (payload.new.status === 'locked') {
+            setStatus('locked');
+          } else if (payload.new.status === 'active' && status === 'locked') {
+            // Reset by teacher
+            setStatus('active');
+            setWarning(null);
+          }
+          setViolationCount(payload.new.violation_count);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [sessionId, status]);
+
+  const fetchSessionData = async () => {
+    try {
+      // Session data from localStorage (set by masuk-ujian page)
+      const stored = localStorage.getItem(`exam_session_${sessionId}`);
+      if (stored) {
+        const data = JSON.parse(stored);
+        setSessionData(data);
+        setMaxViolations(data.securityPolicy?.max_violations || 5);
+        setStatus('active');
+        return;
+      }
+
+      // Fallback: fetch from API (for page refresh)
+      setStatus('active');
+    } catch (err) {
+      console.error('Fetch session error:', err);
+      setStatus('error');
+    }
+  };
+
+  const reportViolation = useCallback(async (type, description) => {
+    // Tambah violation count lokal
+    setViolationCount(prev => {
+      const newCount = prev + 1;
+      if (newCount >= maxViolations) {
+        setStatus('locked');
+      }
+      return newCount;
+    });
+
+    // Tampilkan warning
+    showWarning(type);
+
+    const violationData = {
+      studentSessionId: sessionId,
+      examSessionId: sessionData?.examSessionId || '',
+      type,
+      description,
+      deviceType: 'web',
+    };
+
+    if (!isOnline) {
+      // Queue offline
+      setOfflineQueue(prev => [...prev, { ...violationData, timestamp: new Date().toISOString() }]);
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/pelanggaran', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(violationData),
+      });
+
+      const data = await res.json();
+      if (data.locked) {
+        setStatus('locked');
+      }
+    } catch (err) {
+      // Queue for retry
+      setOfflineQueue(prev => [...prev, { ...violationData, timestamp: new Date().toISOString() }]);
+    }
+  }, [sessionId, sessionData, isOnline, maxViolations]);
+
+  const syncOfflineQueue = async () => {
+    if (offlineQueue.length === 0) return;
+
+    try {
+      const res = await fetch('/api/pelanggaran', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ violations: offlineQueue }),
+      });
+
+      if (res.ok) {
+        setOfflineQueue([]);
+      }
+    } catch (err) {
+      // Will retry later
+    }
+  };
+
+  const showWarning = (type) => {
+    setWarning({
+      type,
+      message: VIOLATION_LABELS[type] || type,
+    });
+
+    clearTimeout(warningTimeoutRef.current);
+    warningTimeoutRef.current = setTimeout(() => {
+      setWarning(null);
+    }, 3000);
+  };
+
+  const requestFullscreen = async () => {
+    try {
+      if (containerRef.current) {
+        await containerRef.current.requestFullscreen();
+        setIsFullscreen(true);
+      }
+    } catch (err) {
+      console.error('Fullscreen error:', err);
+    }
+  };
+
+  // Token unlock handler
+  const handleUnlockWithToken = async (e) => {
+    e.preventDefault();
+    if (!unlockToken.trim()) return;
+    setSubmittingToken(true);
+    setTokenError('');
+    setTokenSuccess('');
+
+    try {
+      const res = await fetch('/api/token/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: unlockToken.trim(),
+          studentSessionId: sessionId,
+          examSessionId: sessionData?.examSessionId,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setTokenError(data.error || 'Token tidak valid.');
+      } else {
+        setTokenSuccess('Kunci berhasil dibuka! Melanjutkan ujian...');
+        setTimeout(() => {
+          setStatus('active');
+          setViolationCount(0);
+          setUnlockToken('');
+          setTokenSuccess('');
+        }, 1000);
+      }
+    } catch (err) {
+      setTokenError('Gagal memvalidasi token.');
+    } finally {
+      setSubmittingToken(false);
+    }
+  };
+
+  // Determine Google Form URL
+  const getFormUrl = () => {
+    if (sessionData?.googleFormUrl) {
+      let url = sessionData.googleFormUrl;
+      if (!url.includes('embedded=true')) {
+        url += (url.includes('?') ? '&' : '?') + 'embedded=true';
+      }
+      return url;
+    }
+    return '';
+  };
+
+  if (status === 'loading') {
+    return (
+      <div className={styles.loadingScreen}>
+        <div className="spinner spinner--xl"></div>
+        <p className={styles.loadingText}>Mempersiapkan ujian...</p>
+      </div>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <div className={styles.errorScreen}>
+        <div className={styles.errorIcon}>❌</div>
+        <h2>Sesi Tidak Ditemukan</h2>
+        <p>Sesi ujian tidak valid atau sudah berakhir.</p>
+        <a href="/masuk-ujian" className="btn btn--primary">
+          Kembali ke Halaman Masuk
+        </a>
+      </div>
+    );
+  }
+
+  if (status === 'locked') {
+    return (
+      <div className={styles.lockedScreen}>
+        <div className={styles.lockedIcon}>🔒</div>
+        <h2 className={styles.lockedTitle}>Sesi Anda Terkunci</h2>
+        <p className={styles.lockedMessage}>
+          Anda telah mencapai batas pelanggaran ({violationCount}/{maxViolations}).
+          Silakan minta token buka kunci ke guru pengawas atau tunggu reset dari dashboard.
+        </p>
+
+        <form onSubmit={handleUnlockWithToken} style={{ marginTop: '1.25rem', width: '100%', maxWidth: '380px' }}>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <input
+              type="text"
+              placeholder="KODE TOKEN GURU"
+              value={unlockToken}
+              onChange={(e) => setUnlockToken(e.target.value.toUpperCase())}
+              maxLength={8}
+              className="form-input"
+              style={{ textTransform: 'uppercase', letterSpacing: '3px', textAlign: 'center', fontWeight: 'bold' }}
+            />
+            <button type="submit" className="btn btn--primary" disabled={submittingToken || !unlockToken.trim()}>
+              {submittingToken ? '...' : 'Buka Kunci'}
+            </button>
+          </div>
+          {tokenError && (
+            <p style={{ color: '#ef4444', fontSize: '0.875rem', marginTop: '8px', fontWeight: 500 }}>
+              ⚠️ {tokenError}
+            </p>
+          )}
+          {tokenSuccess && (
+            <p style={{ color: '#10b981', fontSize: '0.875rem', marginTop: '8px', fontWeight: 500 }}>
+              ✅ {tokenSuccess}
+            </p>
+          )}
+        </form>
+
+        <div className={styles.lockedInfo}>
+          <span>Menunggu respon guru secara langsung...</span>
+          <div className="spinner"></div>
+        </div>
+      </div>
+    );
+  }
+
+  if (status === 'completed') {
+    return (
+      <div className={styles.completedScreen}>
+        <div className={styles.completedIcon}>✅</div>
+        <h2>Ujian Selesai!</h2>
+        <p>Terima kasih telah menyelesaikan ujian. Jawaban Anda telah tersimpan di Google Form.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div ref={containerRef} className={styles.examContainer}>
+      {/* Warning Overlay */}
+      {warning && (
+        <div className={styles.warningOverlay}>
+          <div className={styles.warningContent}>
+            <span className={styles.warningIcon}>⚠️</span>
+            <span className={styles.warningText}>
+              Pelanggaran Terdeteksi: {warning.message}
+            </span>
+            <span className={styles.warningCount}>
+              {violationCount}/{maxViolations}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Exam Header */}
+      <div className={styles.examHeader}>
+        <div className={styles.examInfo}>
+          <span className={styles.examTitle}>
+            🔒 {sessionData?.examTitle || 'Ujian CBT E School'}
+          </span>
+          <div className={styles.examMeta}>
+            {!isOnline && (
+              <span className={styles.offlineBadge}>
+                📡 Offline
+              </span>
+            )}
+            <span className={styles.violationCounter}>
+              Pelanggaran: <strong>{violationCount}/{maxViolations}</strong>
+            </span>
+          </div>
+        </div>
+        {!isFullscreen && (
+          <button className="btn btn--accent btn--sm" onClick={requestFullscreen}>
+            🖥️ Layar Penuh
+          </button>
+        )}
+      </div>
+
+      {/* Google Form Iframe */}
+      <div className={styles.examFrame}>
+        {getFormUrl() ? (
+          <iframe
+            ref={iframeRef}
+            src={getFormUrl()}
+            className={styles.iframe}
+            title="Ujian Google Form"
+            sandbox="allow-scripts allow-forms allow-same-origin allow-popups"
+            allow="fullscreen"
+          />
+        ) : (
+          <div className={styles.noForm}>
+            <p>Google Form tidak tersedia. Hubungi guru pengawas.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

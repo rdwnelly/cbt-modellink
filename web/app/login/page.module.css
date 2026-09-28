@@ -1,0 +1,161 @@
+/* Auth Pages Shared Styles */
+.authPage {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: var(--space-4);
+}
+
+.authBackground {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(135deg, #f0f7ff 0%, #e8faf5 50%, #f8fafc 100%);
+  overflow: hidden;
+}
+
+.authBlob1 {
+  position: absolute;
+  top: -20%;
+  right: -15%;
+  width: 700px;
+  height: 700px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(26, 127, 212, 0.08), transparent 70%);
+}
+
+.authBlob2 {
+  position: absolute;
+  bottom: -20%;
+  left: -15%;
+  width: 600px;
+  height: 600px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(20, 196, 160, 0.06), transparent 70%);
+}
+
+.authContainer {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 440px;
+}
+
+.authCard {
+  background: var(--bg-primary);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-xl);
+  border: 1px solid var(--border-color);
+  overflow: hidden;
+}
+
+.authHeader {
+  padding: var(--space-8) var(--space-8) 0;
+  text-align: center;
+}
+
+.authLogo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: var(--space-6);
+  text-decoration: none;
+}
+
+.authLogo span {
+  background: linear-gradient(135deg, var(--primary-600), var(--accent-500));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.authTitle {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: var(--space-2);
+}
+
+.authSubtitle {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.authForm {
+  padding: var(--space-6) var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.authError {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--danger-50);
+  border: 1px solid var(--danger-200);
+  border-radius: var(--radius-md);
+  color: var(--danger-700);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  animation: shake 0.5s ease-in-out;
+}
+
+.authDivider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.authDivider::before,
+.authDivider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-color);
+}
+
+.authFooter {
+  padding: var(--space-4) var(--space-8) var(--space-6);
+  text-align: center;
+}
+
+.authLink {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--primary-600);
+  transition: color var(--transition-fast);
+}
+
+.authLink:hover {
+  color: var(--primary-700);
+}
+
+/* Student Exam Entry Specific */
+.authExamInfo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--primary-50);
+  border: 1px solid var(--primary-200);
+  border-radius: var(--radius-md);
+}
+
+.authExamTitle {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--primary-800);
+}
+
+.authExamDetail {
+  font-size: var(--text-xs);
+  color: var(--primary-600);
+}

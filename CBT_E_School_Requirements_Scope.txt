@@ -1,0 +1,775 @@
+DOKUMEN KEBUTUHAN RUANG LINGKUP & SOFTWARE ?
+ARCHITECTURE DOCUMENT
+
+CBT E School
+Aplikasi Ujian Online Berbasis Computer Based Test dengan Pengamanan Kiosk ?
+Mode dan Live Dashboard
+
+
+?1. Pendahuluan?
+?1.1 Latar Belakang?
+Pelaksanaan ujian digital di sekolah semakin umum, terutama dengan memanfaatkan Google Form ?
+yang gratis dan mudah dibuat. Namun, Google Form standar tidak memiliki mekanisme ?
+pengamanan: siswa dapat berpindah tab, membuka aplikasi lain, menggunakan split screen, ?
+menelusuri teks di Google, atau menyalin dan menempel jawaban. Guru juga tidak memiliki cara ?
+untuk memantau perilaku siswa secara langsung selama ujian berlangsung.?
+CBT E School dirancang untuk menutup celah tersebut. Aplikasi ini berfungsi sebagai wrapper ?
+keamanan yang membungkus Google Form yang sudah dibuat guru, mengunci perangkat siswa ?
+selama ujian, mendeteksi upaya kecurangan secara otomatis, dan melaporkannya kepada guru ?
+melalui Live Dashboard secara real-time.?
+?1.2 Tujuan Dokumen?
+Dokumen ini mendefinisikan kebutuhan fungsional dan non-fungsional, ruang lingkup, batasan, ?
+asumsi, serta kriteria penerimaan CBT E School. Dokumen menjadi acuan bersama bagi pemilik ?
+produk, tim pengembang, penguji, dan pihak sekolah.?
+?1.3 Tujuan Produk?
+*	Menyediakan lingkungan ujian yang terkunci dan aman di atas Google Form yang sudah ada.?
+*	Mencegah dan mendeteksi kecurangan siswa selama ujian berlangsung.?
+*	Memberikan kontrol dan visibilitas penuh kepada guru melalui Live Dashboard real-time.?
+*	Mendukung berbagai perangkat: Android (Kiosk Mode), iPhone, iPad, laptop, dan Chromebook ?
+?(akses web).?
+*	Menekan beban kerja guru, misalnya lewat reset sesi siswa dari jarak jauh.?
+?1.4 Definisi dan Istilah?
+Istilah
+Definisi
+CBT
+Computer Based Test, yaitu ujian yang dilaksanakan menggunakan perangkat ?
+digital.?
+Kiosk Mode
+Mode perangkat yang mengunci layar pada satu aplikasi sehingga pengguna ?
+tidak dapat berpindah ke aplikasi lain.?
+Wrapper
+Lapisan aplikasi yang membungkus Google Form dan menambahkan kontrol ?
+keamanan di atasnya.?
+Live Dashboard
+Antarmuka web untuk guru/pengawas yang menampilkan status siswa dan ?
+pelanggaran secara real-time.?
+Token
+Kode sementara yang dibuat guru untuk memberi izin siswa membuka ujian atau ?
+melanjutkan sesi.?
+Pelanggaran
+Kejadian yang terdeteksi sistem sebagai upaya keluar dari lingkungan ujian atau ?
+berbuat curang.?
+Sesi Ujian
+Satu kali pelaksanaan ujian oleh seorang siswa, dari masuk hingga selesai atau ?
+direset.?
+
+?2. Gambaran Umum Produk?
+?2.1 Alur Pengawasan Otomatis?
+CBT E School bekerja melalui empat tahap berurutan yang saling terhubung:?
+Tahap
+Komponen
+Deskripsi
+?1?
+Google Form
+Guru menggunakan Google Form yang sudah dibuat dengan soal ?
+yang disusun manual. Tidak ada perubahan pada cara guru membuat ?
+soal.?
+?2?
+Lapisan Pengunci ?
+?(SoalPintar)?
+Aplikasi melapisi Google Form dengan pengunci layar dan Kiosk ?
+Mode sehingga siswa hanya dapat berada di halaman ujian.?
+?3?
+Alert Pindah Tab
+Sistem mendeteksi secara otomatis saat siswa mencoba berpindah ?
+tab, meninggalkan layar ujian, atau berbuat curang.?
+?4?
+Live Dashboard
+Guru menerima bukti kejujuran dan catatan pelanggaran secara real-?
+time untuk setiap siswa.?
+
+?2.2 Platform yang Didukung?
+Platform
+Mode Akses
+Tingkat Pengamanan
+Android
+Aplikasi native dengan Kiosk Mode ?
+?(layar terkunci)?
+Tinggi: kunci perangkat, blokir aplikasi ?
+lain, split screen, menelusuri teks, dan ?
+salin-tempel
+iPhone dan iPad
+Browser web
+Sedang: deteksi pelanggaran dan ?
+pelaporan ke dashboard
+Laptop dan Chromebook
+Browser web
+Sedang: deteksi pelanggaran dan ?
+pelaporan ke dashboard
+
+Catatan Penting tentang Tingkat Pengamanan
+Di Android, aplikasi native dapat benar-benar mengunci perangkat. Di iOS dan browser web, ?
+pengunci tingkat sistem tidak tersedia, sehingga pengamanan bersifat deteksi dan pelaporan, bukan ?
+pemblokiran penuh. Perbedaan ini perlu dikomunikasikan kepada sekolah sejak awal (lihat bagian 8: ?
+Risiko dan Batasan).?
+
+?2.3 Pengguna dan Peran?
+Peran
+Deskripsi
+Kebutuhan Utama
+Siswa
+Peserta ujian yang mengerjakan soal ?
+melalui aplikasi Android atau ?
+browser.?
+Masuk ujian dengan mudah, tampilan ?
+stabil, jawaban tersimpan, pemulihan ?
+cepat saat ada kendala koneksi.?
+Guru / Pengawas
+Pembuat dan pengawas ujian.?
+Membuat sesi ujian, memantau siswa real-?
+time, menerima peringatan, mereset sesi ?
+siswa, melihat bukti pelanggaran.?
+Admin Sekolah
+Pengelola akun dan konfigurasi ?
+tingkat sekolah.?
+Mengelola guru, kelas, siswa, dan ?
+pengaturan keamanan; melihat laporan.?
+
+?3. Ruang Lingkup?
+?3.1 Dalam Lingkup (In Scope)?
+*	Aplikasi Android siswa dengan Kiosk Mode yang membungkus Google Form.?
+*	Akses web siswa untuk iPhone, iPad, laptop, dan Chromebook.?
+*	Mesin pendeteksi pelanggaran (pindah tab/aplikasi, keluar layar ujian, split screen, ?
+menelusuri teks, salin-tempel).?
+*	Live Dashboard guru berbasis web dengan pemantauan real-time dan catatan pelanggaran.?
+*	Sistem token untuk memberi izin keluar atau membuka kembali sesi terkunci.?
+*	Reset siswa jarak jauh dari dashboard dengan satu klik.?
+*	Manajemen pengguna dan kelas (guru, siswa, kelas, sesi ujian).?
+*	Penautan Google Form yang sudah ada melalui tautan formulir.?
+*	Laporan dan riwayat pelanggaran per siswa dan per sesi ujian.?
+?3.2 Di Luar Lingkup (Out of Scope)?
+*	Pembuatan atau penyusunan soal di dalam aplikasi. Soal tetap dibuat manual di Google Form.?
+*	Penilaian otomatis, bank soal, dan pengacakan soal (kecuali fitur bawaan Google Form).?
+*	Pengawasan berbasis kamera atau mikrofon (proctoring video/audio).?
+*	Pengunci tingkat sistem penuh pada iOS dan browser laptop (dibatasi oleh kemampuan ?
+platform).?
+*	Integrasi dengan sistem akademik sekolah (LMS, rapor, Dapodik) pada rilis pertama.?
+*	Pembayaran, langganan, atau penagihan dalam aplikasi.?
+?3.3 Fitur Utama?
+Fitur
+Penjelasan
+Android App (Kiosk Mode)?
+Layar HP siswa otomatis terkunci. Siswa tidak dapat berpindah aplikasi, ?
+membuka browser Google, memakai split screen, menelusuri teks yang ?
+disentuh, atau menyalin dan menempel tanpa token dari guru.?
+Akses Web
+Siswa pengguna iPhone, iPad, laptop sekolah, atau Chromebook tetap dapat ?
+ujian melalui browser sementara guru mengawasi dari Live Dashboard.?
+Deteksi Kecurangan Real-?
+Time
+Setiap upaya keluar dari layar ujian atau mengabaikan instruksi langsung ?
+tercatat di dashboard guru seketika.?
+Reset Siswa Remote
+Guru mereset sesi siswa yang bermasalah (misalnya koneksi terputus) ?
+dengan satu klik dari dashboard tanpa mendatangi meja siswa.?
+
+?4. Kebutuhan Fungsional?
+Prioritas menggunakan skala MoSCoW: M (Must, wajib), S (Should, sebaiknya ada), C (Could, ?
+opsional).?
+?4.1 Modul Autentikasi dan Manajemen Pengguna?
+ID
+Kebutuhan
+Prioritas
+FR-01?
+Sistem menyediakan login untuk guru dan admin menggunakan email dan ?
+kata sandi (opsi: Google Sign-In).?
+M
+FR-02?
+Siswa dapat masuk ujian menggunakan kode ujian/token, nama, dan kelas ?
+atau NIS.?
+M
+FR-03?
+Admin dapat menambah, mengubah, dan menonaktifkan akun guru, kelas, ?
+dan siswa.?
+M
+FR-04?
+Admin/guru dapat mengimpor data siswa dari berkas CSV atau Excel.?
+S
+FR-05?
+Sistem menerapkan kontrol akses berbasis peran (siswa, guru, admin).?
+M
+
+?4.2 Modul Manajemen Sesi Ujian?
+ID
+Kebutuhan
+Prioritas
+FR-06?
+Guru dapat membuat sesi ujian dengan menautkan tautan Google Form yang ?
+sudah ada.?
+M
+FR-07?
+Guru dapat menetapkan nama ujian, kelas peserta, waktu mulai, dan durasi.?
+M
+FR-08?
+Sistem menghasilkan kode ujian/token unik untuk setiap sesi.?
+M
+FR-09?
+Guru dapat mengatur kebijakan keamanan per sesi (mis. jumlah toleransi ?
+pelanggaran, izin salin-tempel).?
+S
+FR-10?
+Guru dapat memulai, menjeda, dan mengakhiri sesi ujian.?
+M
+FR-11?
+Sistem dapat mengunci siswa yang masuk setelah waktu mulai atau setelah ?
+sesi berakhir sesuai pengaturan guru.?
+S
+
+?4.3 Modul Aplikasi Android (Kiosk Mode)?
+ID
+Kebutuhan
+Prioritas
+FR-12?
+Aplikasi menampilkan Google Form dalam WebView tertanam yang terkunci ?
+pada layar ujian.?
+M
+FR-13?
+Aplikasi mengaktifkan Kiosk Mode (screen pinning / lock task) sehingga ?
+tombol Home, Recent, dan notifikasi tidak dapat digunakan untuk keluar.?
+M
+FR-14?
+Aplikasi memblokir split screen, multi-window, dan picture-in-picture selama ?
+ujian.?
+M
+FR-15?
+Aplikasi menonaktifkan fitur menelusuri teks terpilih (mis. Circle to Search, ?
+Google Lens, pencarian pada teks yang disentuh).?
+M
+FR-16?
+Aplikasi memblokir salin, tempel, dan pemilihan teks kecuali guru ?
+memberikan izin melalui token.?
+M
+FR-17?
+Aplikasi memblokir tangkapan layar dan perekaman layar selama ujian ?
+?(FLAG_SECURE).?
+S
+FR-18?
+Keluar dari Kiosk Mode hanya dapat dilakukan dengan token dari guru atau ?
+setelah ujian selesai.?
+M
+FR-19?
+Aplikasi menjaga layar tetap menyala selama ujian berlangsung.?
+S
+FR-20?
+Aplikasi memeriksa versi minimum dan kompatibilitas perangkat sebelum ?
+ujian dimulai.?
+S
+
+?4.4 Modul Akses Web (iPhone, iPad, Laptop, Chromebook)?
+ID
+Kebutuhan
+Prioritas
+FR-21?
+Siswa dapat mengakses ujian melalui browser modern tanpa instalasi ?
+aplikasi.?
+M
+FR-22?
+Halaman web menampilkan Google Form dalam mode layar penuh dengan ?
+pengawasan aktif.?
+M
+FR-23?
+Sistem mendeteksi perpindahan tab, hilangnya fokus jendela, keluar mode ?
+layar penuh, dan perubahan ukuran jendela.?
+M
+FR-24?
+Halaman web memblokir klik kanan, salin, tempel, dan pemilihan teks sejauh ?
+dimungkinkan browser.?
+S
+FR-25?
+Halaman web menampilkan peringatan kepada siswa saat pelanggaran ?
+terdeteksi.?
+M
+
+?4.5 Modul Deteksi Kecurangan?
+ID
+Kebutuhan
+Prioritas
+FR-26?
+Sistem mencatat pelanggaran dengan jenis, waktu (timestamp), identitas ?
+siswa, dan perangkat.?
+M
+FR-27?
+Jenis pelanggaran minimal: pindah tab/aplikasi, keluar layar ujian, upaya ?
+salin-tempel, upaya split screen, upaya menelusuri teks, dan keluar layar ?
+penuh.?
+M
+FR-28?
+Pelanggaran dikirim ke server secara real-time dan disimpan untuk riwayat.?
+M
+FR-29?
+Sistem menyimpan pelanggaran secara lokal saat koneksi terputus, lalu ?
+menyinkronkannya setelah tersambung kembali.?
+S
+FR-30?
+Sistem dapat menerapkan aksi otomatis setelah batas pelanggaran tertentu ?
+?(peringatan, kunci sesi, atau notifikasi guru).?
+S
+FR-31?
+Sistem menyimpan bukti pelanggaran berupa log peristiwa dan waktu yang ?
+dapat ditinjau guru.?
+M
+
+?4.6 Modul Live Dashboard Guru?
+ID
+Kebutuhan
+Prioritas
+FR-32?
+Dashboard menampilkan daftar siswa peserta beserta status: belum masuk, ?
+sedang ujian, terkunci, selesai, terputus.?
+M
+FR-33?
+Dashboard memperbarui status dan pelanggaran secara real-time tanpa ?
+muat ulang halaman.?
+M
+FR-34?
+Dashboard menampilkan jumlah dan jenis pelanggaran per siswa serta ?
+ringkasan per sesi.?
+M
+FR-35?
+Guru menerima notifikasi/peringatan visual saat siswa melakukan ?
+pelanggaran.?
+M
+FR-36?
+Guru dapat melihat detail riwayat pelanggaran setiap siswa sebagai bukti.?
+M
+FR-37?
+Guru dapat mereset sesi siswa dengan satu klik dari dashboard (Reset Siswa ?
+Remote).?
+M
+FR-38?
+Guru dapat membuat dan membagikan token untuk membuka kunci atau ?
+memberi izin sementara kepada siswa tertentu.?
+M
+FR-39?
+Guru dapat menyaring dan mencari siswa berdasarkan nama, kelas, atau ?
+status.?
+S
+FR-40?
+Guru dapat mengekspor laporan sesi (ringkasan pelanggaran) dalam format ?
+PDF atau Excel.?
+S
+
+?4.7 Modul Reset dan Pemulihan Sesi?
+ID
+Kebutuhan
+Prioritas
+FR-41?
+Saat guru mereset siswa, aplikasi siswa menerima perintah dan memulai ?
+ulang sesi dalam hitungan detik.?
+M
+FR-42?
+Sistem mempertahankan riwayat pelanggaran sebelum reset agar jejak audit ?
+tidak hilang.?
+M
+FR-43?
+Siswa yang terputus dapat masuk kembali ke sesi yang sama tanpa ?
+kehilangan status ujian.?
+S
+FR-44?
+Setiap reset tercatat (siapa yang mereset, kapan, alasan).?
+S
+
+?5. Kebutuhan Non-Fungsional
+ID
+Kategori
+Kebutuhan
+NFR-01?
+Kinerja
+Pelanggaran muncul di dashboard maksimal 3 detik setelah kejadian ?
+pada koneksi normal.?
+NFR-02?
+Kapasitas
+Sistem mendukung minimal 500 siswa bersamaan dalam satu sekolah ?
+dan beberapa sesi ujian paralel tanpa penurunan kinerja signifikan ?
+?(target akan divalidasi lewat uji beban).?
+NFR-03?
+Ketersediaan
+Ketersediaan layanan minimal 99,5% selama jam ujian; ada jadwal ?
+pemeliharaan di luar jam ujian.?
+NFR-04?
+Keandalan
+Jawaban siswa tetap aman pada Google Form meskipun aplikasi ?
+wrapper terputus. Kejadian pelanggaran tidak hilang saat koneksi ?
+bermasalah (antrean lokal).?
+NFR-05?
+Keamanan
+Seluruh komunikasi memakai HTTPS/TLS. Token memiliki masa berlaku ?
+dan tidak dapat ditebak. Kata sandi disimpan dengan hashing.?
+NFR-06?
+Privasi
+Data siswa (termasuk anak di bawah umur) dikumpulkan seminimal ?
+mungkin, dengan persetujuan sekolah/orang tua, dan sesuai UU ?
+Pelindungan Data Pribadi (UU PDP).?
+NFR-07?
+Kegunaan
+Siswa dapat masuk ujian dalam kurang dari 1 menit. Antarmuka ?
+dashboard mudah dipahami guru tanpa pelatihan panjang. Bahasa ?
+antarmuka: Bahasa Indonesia.?
+NFR-08?
+Kompatibilitas
+Android 8.0 ke atas; iOS/iPadOS versi terkini dan satu versi ?
+sebelumnya; Chrome, Edge, Safari, dan Firefox versi terkini; ChromeOS.?
+NFR-09?
+Ketahanan Jaringan
+Aplikasi tetap berfungsi pada koneksi lambat/tidak stabil (umum di ?
+sekolah) dengan antrean dan sinkronisasi ulang.?
+NFR-10?
+Skalabilitas
+Arsitektur dapat ditingkatkan untuk melayani banyak sekolah (multi-?
+tenant) di masa depan.?
+NFR-11?
+Keterpeliharaan
+Kode terdokumentasi, memiliki pengujian otomatis dasar, dan ?
+mendukung pembaruan aplikasi tanpa mengganggu sesi ujian berjalan.?
+NFR-12?
+Aksesibilitas
+Ukuran teks dan kontras dapat dibaca jelas; ada pertimbangan untuk ?
+siswa berkebutuhan khusus.?
+
+?6. Alur Pengguna Utama?
+?6.1 Alur Guru: Menyiapkan dan Mengawasi Ujian?
+?1.?	Guru membuat soal di Google Form (di luar aplikasi) dan menyalin tautan formulir.?
+?2.?	Guru login ke dashboard dan membuat sesi ujian baru: menempel tautan Google Form, ?
+memilih kelas, mengatur waktu dan kebijakan keamanan.?
+?3.?	Sistem menghasilkan kode ujian/token, lalu guru membagikannya kepada siswa.?
+?4.?	Guru memulai sesi dan memantau Live Dashboard: status siswa, peringatan pelanggaran, dan ?
+riwayat.?
+?5.?	Jika ada siswa bermasalah, guru mereset sesi atau memberikan token izin dengan satu klik.?
+?6.?	Setelah ujian selesai, guru mengakhiri sesi dan mengekspor laporan pelanggaran.?
+
+?6.2 Alur Siswa Android?
+?1.?	Siswa membuka aplikasi CBT E School dan memasukkan kode ujian, nama, dan kelas.?
+?2.?	Aplikasi mengaktifkan Kiosk Mode dan memuat Google Form pada layar terkunci.?
+?3.?	Siswa mengerjakan ujian. Setiap upaya keluar, salin-tempel, atau menelusuri teks diblokir dan ?
+dicatat.?
+?4.?	Setelah selesai mengirim formulir, aplikasi keluar dari Kiosk Mode secara otomatis.?
+
+?6.3 Alur Siswa Web (iPhone, iPad, Laptop, Chromebook)?
+?1.?	Siswa membuka alamat web ujian dan memasukkan kode ujian, nama, dan kelas.?
+?2.?	Halaman masuk mode layar penuh dan memuat Google Form dengan pengawasan aktif.?
+?3.?	Setiap pindah tab atau keluar layar penuh memicu peringatan kepada siswa dan tercatat di ?
+dashboard guru.?
+?4.?	Siswa menyelesaikan ujian dan mengirim formulir.?
+
+?7. Asumsi dan Ketergantungan?
+?7.1 Asumsi?
+*	Sekolah sudah memakai Google Form dan guru sudah dapat menyusun soal di dalamnya.?
+*	Siswa memiliki perangkat (HP Android, iPhone, atau laptop/Chromebook) dan akses internet ?
+saat ujian.?
+*	Sekolah bersedia menetapkan kebijakan penggunaan perangkat dan sanksi atas pelanggaran.?
+*	Guru memberikan Google Form dengan pengaturan yang memungkinkan siswa mengisi tanpa ?
+perlu login, atau sesuai kebijakan sekolah.?
+?7.2 Ketergantungan?
+*	Google Form sebagai penyedia soal dan penampung jawaban.?
+*	Fitur sistem Android (screen pinning / lock task, FLAG_SECURE) dan kebijakan OEM masing-?
+masing perangkat.?
+*	Layanan real-time (mis. WebSocket atau layanan pesan berbasis cloud) untuk sinkronisasi ?
+dashboard.?
+*	Layanan hosting/cloud dan basis data untuk menyimpan sesi, siswa, dan log pelanggaran.?
+*	Kebijakan dan perubahan pada Google Form serta browser (perubahan pada tampilan dapat ?
+memengaruhi pemuatan tertanam).?
+
+?8. Risiko dan Batasan?
+No
+Risiko / Batasan
+Dampak
+Mitigasi
+?1?
+Pengunci tingkat sistem tidak ?
+tersedia penuh di iOS dan ?
+browser laptop; siswa masih ?
+dapat mencoba berbuat curang ?
+pada perangkat tersebut.?
+Tinggi
+Komunikasikan tingkat pengamanan per platform; ?
+andalkan deteksi dan pelaporan; sarankan ?
+Android atau perangkat sekolah untuk ujian ?
+berisiko tinggi.?
+?2?
+Google Form dapat dibuka pada ?
+WebView/iframe hanya dengan ?
+batasan tertentu; perubahan ?
+kebijakan Google dapat merusak ?
+pemuatan.?
+Tinggi
+Lakukan uji kompatibilitas awal (proof of ?
+concept); siapkan alternatif pemuatan (browser ?
+tertanam khusus).?
+?3?
+Perbedaan perilaku Kiosk Mode ?
+antar-merek Android (OEM) dan ?
+versi OS.?
+Sedang
+Uji pada perangkat perwakilan; sediakan daftar ?
+perangkat yang didukung; opsi mode perangkat ?
+terkelola (device owner) untuk perangkat sekolah.?
+?4?
+Koneksi internet sekolah tidak ?
+stabil, memicu keterlambatan ?
+laporan atau kegagalan reset.?
+Sedang
+Antrean lokal dan sinkronisasi ulang; indikator ?
+koneksi pada dashboard.?
+?5?
+Siswa menggunakan perangkat ?
+kedua (HP lain) untuk mencari ?
+jawaban di luar sistem.?
+Sedang
+Di luar kendali aplikasi; atasi lewat pengawasan ?
+fisik dan tata tertib ruang ujian.?
+?6?
+Pelanggaran palsu (false positive), ?
+misalnya notifikasi sistem atau ?
+panggilan masuk terhitung ?
+sebagai pindah aplikasi.?
+Sedang
+Ambang toleransi yang dapat diatur; guru ?
+meninjau bukti sebelum mengambil tindakan.?
+?7?
+Data pribadi siswa (anak di bawah ?
+umur) dan kepatuhan UU PDP.?
+Tinggi
+Kumpulkan data seminimal mungkin; kebijakan ?
+privasi jelas; persetujuan sekolah/orang tua; ?
+enkripsi dan kontrol akses.?
+?8?
+Beban puncak saat banyak siswa ?
+mulai ujian bersamaan.?
+Sedang
+Uji beban sebelum rilis; arsitektur yang dapat ?
+diskalakan.?
+
+Prinsip yang Perlu Disepakati
+Tidak ada sistem berbasis perangkat lunak yang dapat menjamin nol kecurangan. CBT E School ?
+bertujuan mempersulit, mendeteksi, dan mendokumentasikan kecurangan, sedangkan keputusan ?
+akhir tetap berada pada guru dan kebijakan sekolah.?
+
+
+? ?
+?9. Kriteria Penerimaan?
+No
+Kriteria
+?1?
+Pada Android, siswa tidak dapat berpindah aplikasi, membuka split screen, atau keluar dari layar ?
+ujian tanpa token guru selama sesi berlangsung.?
+?2?
+Pada Android, fitur menelusuri teks terpilih dan salin-tempel tidak berfungsi pada layar ujian.?
+?3?
+Pada web, setiap perpindahan tab atau keluar layar penuh terdeteksi dan tampil di dashboard dalam ?
+?3 detik.?
+?4?
+Guru dapat membuat sesi dari tautan Google Form yang sudah ada tanpa mengubah soal.?
+?5?
+Dashboard menampilkan status siswa dan pelanggaran secara real-time tanpa muat ulang.?
+?6?
+Reset siswa dari dashboard memulihkan sesi siswa dalam hitungan detik, dengan riwayat ?
+pelanggaran tetap tersimpan.?
+?7?
+Jawaban siswa pada Google Form tidak hilang ketika terjadi pemutusan koneksi pada aplikasi ?
+wrapper.?
+?8?
+Uji beban pada kapasitas target (NFR-02) berhasil tanpa kegagalan kritis.?
+?9?
+Seluruh kebutuhan berprioritas Must (M) lulus uji penerimaan pengguna (UAT) di sekolah ?
+percontohan.?
+
+?10. Usulan Tahapan Rilis?
+Tahap
+Fokus
+Cakupan
+Fase 0?
+Proof of Concept
+Validasi pemuatan Google Form pada WebView ?
+Android dan web, serta Kiosk Mode pada ?
+beberapa perangkat perwakilan.?
+Fase 1 (MVP)?
+Inti keamanan dan dashboard
+Aplikasi Android dengan Kiosk Mode, akses web ?
+dasar, deteksi pelanggaran, Live Dashboard, ?
+token, dan reset remote.?
+Fase 2?
+Penyempurnaan
+Impor siswa, ekspor laporan, kebijakan aksi ?
+otomatis, sinkronisasi offline, dan peningkatan ?
+kinerja.?
+Fase 3?
+Pengembangan lanjutan
+Multi-sekolah, integrasi sistem sekolah, analitik ?
+lanjutan, dan opsi mode perangkat terkelola.?
+
+
+? ?
+Software Architecture Document
+?1. Ringkasan Arsitektur
+CBT E School dibangun sebagai aplikasi web Next.js yang di-hosting di Cloudflare Pages, dengan ?
+Supabase (PostgreSQL) sebagai database, autentikasi guru, dan layanan real-time. Google Form ?
+tetap menjadi penyedia soal dan penampung jawaban. Aplikasi Android (Kiosk Mode) dan browser ?
+web memakai backend yang sama.?
+
+Siswa / Guru
+Browser &
+Android
+?>?
+Cloudflare
+Pages, WAF, Turnstile,?
+Access
+?>?
+Next.js
+Middleware & API Route
+?>?
+Supabase
+Auth, RLS, Realtime
+Lapisan
+Mekanisme
+Melindungi
+Cloudflare
+WAF dan rate limiting pada rute login dan masuk ujian; Turnstile ?
+?(captcha ringan) pada form masuk siswa dan login guru; opsional ?
+Cloudflare Access di depan rute /guru dan /admin.?
+Bot, brute force, dan ?
+lonjakan permintaan palsu
+?2. Server: Cloudflare Pages?
+Aspek
+Keputusan
+Hosting
+Aplikasi Next.js (halaman siswa, dashboard guru, dan API Route) dideploy ke Cloudflare Pages ?
+dan berjalan di edge, sehingga dekat dengan pengguna dan siap menghadapi lonjakan saat ?
+ujian dimulai serentak.?
+Proteksi
+TLS/HTTPS, perlindungan DDoS, dan WAF dari Cloudflare tersedia di depan seluruh aplikasi.?
+Konfigurasi rahasia
+Kunci rahasia (mis. service role Supabase) hanya disimpan sebagai environment variable di sisi ?
+server, tidak pernah dikirim ke browser atau aplikasi Android.?
+Deploy
+Otomatis dari repositori Git; setiap perubahan melewati preview sebelum masuk produksi, ?
+sehingga pembaruan tidak dilakukan saat sesi ujian berjalan.?
+?3. Database: Supabase?
+Komponen
+Fungsi
+PostgreSQL
+Menyimpan sekolah, pengguna, kelas, sesi ujian, sesi siswa, pelanggaran, token, dan log reset ?
+?(riwayat tidak dihapus saat reset).?
+Supabase Auth
+Login guru dan admin. Siswa memakai anonymous sign-in (tanpa email/password), lihat ?
+bagian 6.?
+Row Level Security
+Semua tabel wajib mengaktifkan RLS; akses ditentukan oleh peran dan kepemilikan data ?
+?(bagian 5).?
+Realtime
+Dashboard guru menerima pelanggaran dan perubahan status siswa secara langsung; kiriman ?
+Realtime tetap tunduk pada aturan RLS.?
+?4. Keamanan Login: Cloudflare dan Next.js Middleware?
+Keamanan dibuat berlapis, sehingga satu lapisan yang lolos tidak langsung membuka data.?
+Lapisan
+Mekanisme
+Melindungi
+?2. Next.js Middleware?
+Berjalan di setiap permintaan. Memeriksa sesi (cookie HttpOnly, ?
+Secure, SameSite) dan peran: rute /guru dan /admin hanya untuk ?
+guru/admin, rute /ujian hanya untuk sesi siswa yang valid.?
+Permintaan tanpa sesi dialihkan ke halaman masuk.?
+Akses halaman dan API ?
+tanpa hak
+?3. Supabase Auth +?
+RLS
+Token sesi diverifikasi di database; setiap query difilter oleh ?
+kebijakan RLS. Ini lapisan terakhir dan tidak bergantung pada kode ?
+aplikasi.?
+Kebocoran data antar siswa, ?
+kelas, dan guru
+Middleware hanya pengaman pertama. Keputusan izin data yang sebenarnya tetap ditegakkan oleh ?
+RLS.?
+?5. Row Level Security (RLS) di Supabase?
+Siswa masuk lewat anonymous sign-in, sehingga setiap siswa tetap punya identitas sesi ?
+?(auth.uid()) tanpa akun dan tanpa password.?
+Tabel
+Siswa
+Guru
+Admin
+exam_sessions
+Tidak boleh baca langsung; validasi ?
+kode lewat fungsi server
+Buat dan kelola sesi milik sendiri
+Baca semua sesi di ?
+sekolahnya
+student_sessions
+Baca dan ubah baris milik sendiri ?
+saja
+Baca siswa pada ujian miliknya; ?
+reset lewat fungsi khusus
+Baca semua di ?
+sekolahnya
+violations
+Hanya menambah pelanggaran
+untuk sesi sendiri; tidak bisa ubah ?
+atau hapus
+Baca pelanggaran pada ujian ?
+miliknya
+Baca semua di ?
+sekolahnya
+tokens, reset_log
+Tidak ada akses langsung
+Buat token dan catat reset pada ?
+ujian miliknya
+Baca semua di ?
+sekolahnya
+?6. Alur Masuk Siswa (Sederhana, Cepat, Tanpa Password)?
+Siswa tidak memerlukan akun. Saat jam ujian dimulai, siswa cukup membuka web dan mengisi data ?
+diri. Target: masuk kurang dari 1 menit (NFR-07).?
+No
+Langkah
+Yang terjadi di sistem
+?1?
+Siswa membuka alamat web ujian
+Cloudflare menampilkan halaman masuk; Turnstile berjalan otomatis di latar ?
+belakang.?
+?2?
+Siswa mengisi kode ujian, nama, ?
+dan kelas (atau NIS)?
+Data dikirim ke API Route melalui HTTPS.?
+?3?
+Sistem memvalidasi
+Server memeriksa kode ujian, status sesi (sudah dimulai, belum berakhir), dan ?
+kelas peserta.?
+?4?
+Sesi siswa dibuat
+Supabase membuat identitas anonim; baris student_sessions dibuat dengan ?
+student_id = auth.uid(). Cookie sesi HttpOnly diberikan.?
+No
+Langkah
+Yang terjadi di sistem
+?5?
+Ujian dimuat
+Google Form tampil dalam layar penuh (web) atau Kiosk Mode (Android); ?
+status siswa menjadi 'sedang ujian' di dashboard guru.?
+?6?
+Pengawasan berjalan
+Setiap pelanggaran dikirim ke tabel violations dan langsung muncul di ?
+dashboard lewat Realtime.?
+?7?
+Siswa selesai
+Status menjadi 'selesai'. Bila terputus, siswa masuk lagi dengan kode yang ?
+sama dan sesi dilanjutkan; guru juga dapat mereset dari dashboard.?
+Pengaman tanpa password: kode ujian acak dan berbatas waktu, Turnstile dan rate limiting ?
+pada form masuk, satu sesi aktif per siswa per ujian, serta RLS yang mengisolasi data tiap siswa.?
+?7. Catatan dan Batasan?
+???	Karena siswa tidak punya akun, identitas berasal dari nama dan kelas yang diisi sendiri. Guru ?
+perlumencocokkannya dengan daftar hadir; impor daftar siswa (FR-04) dapat dipakai untuk ?
+membatasi nama yang valid.?
+???	Aktifkan fitur Anonymous Sign-In dan proteksi captcha (Turnstile) di pengaturan Supabase Auth.?
+???	Kompatibilitas Next.js di Cloudflare Pages (runtime edge) perlu diuji pada Fase 0 (Proof of ?
+Concept),termasuk Middleware dan koneksi Realtime.?
+???	Uji beban sesuai NFR-02 (minimal 500 siswa bersamaan) sebelum rilis, terutama pada pembuatan ?
+sesi dimenit awal ujian.?
+???	Sesuai UU PDP, simpan data siswa seminimal mungkin (nama, kelas, log pelanggaran).?
+
+
+
+
+
+
+
+CBT E School  |  Requirements & Scope
+Halaman 1?
+
+
