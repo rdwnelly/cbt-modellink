@@ -276,9 +276,51 @@ async function runTests() {
     assert(checkCompleted.status === 'completed', 'Verified student status in DB is completed');
 
     // ----------------------------------------------------
-    // STEP 10: Clean Up Test Session
+    // STEP 10: Admin Settings API & Configuration Verification
     // ----------------------------------------------------
-    console.log('\n--- Step 10: Cleanup ---');
+    console.log('\n--- Step 10: Admin Settings API & Configuration ---');
+    const { data: adminAuth, error: adminAuthErr } = await supabase.auth.signInWithPassword({
+      email: 'admin@demo.sch.id',
+      password: 'admin123456',
+    });
+    assert(!adminAuthErr && adminAuth?.session, 'Admin authenticated via Supabase Auth');
+    const adminToken = adminAuth.session.access_token;
+
+    // Test GET /api/admin/pengaturan
+    const settingsGetRes = await fetch(`${BASE_URL}/api/admin/pengaturan`, {
+      headers: { 'Authorization': `Bearer ${adminToken}` },
+    });
+    const settingsGetData = await settingsGetRes.json();
+    assert(settingsGetRes.status === 200, 'GET /api/admin/pengaturan returns 200');
+    assert(settingsGetData.school && settingsGetData.school.name, 'School data retrieved in settings');
+    assert(settingsGetData.stats && typeof settingsGetData.stats.classes === 'number', 'School aggregate statistics provided');
+
+    // Test PUT /api/admin/pengaturan
+    const settingsPutRes = await fetch(`${BASE_URL}/api/admin/pengaturan`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        name: settingsGetData.school.name,
+        code: settingsGetData.school.code,
+        settings: {
+          ...settingsGetData.school.settings,
+          academic_year: '2026/2027',
+          semester: 'Ganjil',
+          principal_name: 'Drs. H. Mulyadi, M.Pd.',
+        },
+      }),
+    });
+    const settingsPutData = await settingsPutRes.json();
+    assert(settingsPutRes.status === 200, 'PUT /api/admin/pengaturan returns 200');
+    assert(settingsPutData.success === true, 'School settings successfully saved');
+
+    // ----------------------------------------------------
+    // STEP 11: Clean Up Test Session
+    // ----------------------------------------------------
+    console.log('\n--- Step 11: Cleanup ---');
     await adminClient.from('exam_sessions').delete().eq('id', examSessionId);
     console.log('  ℹ️ Test session deleted.');
 
