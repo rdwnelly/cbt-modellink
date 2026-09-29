@@ -9,6 +9,7 @@ import {
   TOKEN_TYPE_LABELS,
 } from '@/lib/constants';
 import { formatRelativeTime, formatTime, copyToClipboard } from '@/lib/utils';
+import QRCodeModal from '@/components/QRCodeModal';
 import styles from './page.module.css';
 
 export default function DashboardPage() {
@@ -23,6 +24,7 @@ export default function DashboardPage() {
   const [filterStatus, setFilterStatus] = useState('all');
   const [showTokenModal, setShowTokenModal] = useState(false);
   const [showResetModal, setShowResetModal] = useState(false);
+  const [showQRModal, setShowQRModal] = useState(false);
   const [sessionRemainingSeconds, setSessionRemainingSeconds] = useState(null);
 
   const supabase = createClient();
@@ -351,6 +353,13 @@ export default function DashboardPage() {
                 >
                   📋
                 </button>
+                <button
+                  className={styles.copyBtn}
+                  onClick={() => setShowQRModal(true)}
+                  title="Tampilkan QR Code Ujian"
+                >
+                  📱
+                </button>
               </span>
             </div>
           )}
@@ -413,6 +422,13 @@ export default function DashboardPage() {
               </button>
             </>
           )}
+          <button
+            className="btn btn--secondary btn--sm"
+            onClick={() => setShowQRModal(true)}
+            title="Tampilkan QR Code Ujian Cepat"
+          >
+            📱 QR Code
+          </button>
           <button className="btn btn--ghost btn--sm" onClick={() => setShowTokenModal(true)}>
             🔑 Token
           </button>
@@ -696,6 +712,12 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+      {/* QR Code Modal */}
+      <QRCodeModal
+        isOpen={showQRModal}
+        onClose={() => setShowQRModal(false)}
+        session={activeSession}
+      />
     </div>
   );
 }

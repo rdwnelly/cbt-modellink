@@ -1,13 +1,16 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import QRScannerModal from '@/components/QRScannerModal';
 import styles from '../login/page.module.css';
 
-export default function MasukUjianPage() {
+function MasukUjianContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+
   const [kodeUjian, setKodeUjian] = useState('');
   const [nama, setNama] = useState('');
   const [kelas, setKelas] = useState('');
@@ -16,9 +19,14 @@ export default function MasukUjianPage() {
   const [error, setError] = useState('');
   const [examInfo, setExamInfo] = useState(null);
   const [step, setStep] = useState(1); // 1: kode ujian, 2: data diri
+  const [showScannerModal, setShowScannerModal] = useState(false);
+  const [fromQR, setFromQR] = useState(false);
 
-  const handleCheckCode = async (e) => {
-    e.preventDefault();
+  // Helper untuk verifikasi kode ujian dan otomatis lanjut ke langkah 2
+  const verifyExamCode = async (codeToVerify, isFromQr = false) => {
+    const cleanCode = (codeToVerify || '').toUpperCase().trim();
+    if (!cleanCode || cleanCode.length < 4) return;
+
     setLoading(true);
     setError('');
 
@@ -26,7 +34,7 @@ export default function MasukUjianPage() {
       const res = await fetch('/api/auth/check-exam', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ examCode: kodeUjian.toUpperCase().trim() }),
+        body: JSON.stringify({ examCode: cleanCode }),
       });
 
       const data = await res.json();
@@ -36,13 +44,35 @@ export default function MasukUjianPage() {
         return;
       }
 
+      setKodeUjian(cleanCode);
       setExamInfo(data);
+      if (isFromQr) setFromQR(true);
       setStep(2);
     } catch (err) {
       setError('Terjadi kesalahan. Periksa koneksi internet Anda.');
     } finally {
       setLoading(false);
     }
+  };
+
+  // Deteksi kode dari URL parameter (?code=... atau ?examCode=...)
+  useEffect(() => {
+    const codeParam = searchParams.get('code') || searchParams.get('examCode');
+    if (codeParam) {
+      const cleanParam = codeParam.toUpperCase().trim();
+      setKodeUjian(cleanParam);
+      verifyExamCode(cleanParam, true);
+    }
+  }, [searchParams]);
+
+  const handleCheckCode = async (e) => {
+    e.preventDefault();
+    await verifyExamCode(kodeUjian, false);
+  };
+
+  const handleScanSuccess = (scannedCode) => {
+    setKodeUjian(scannedCode);
+    verifyExamCode(scannedCode, true);
   };
 
   const handleJoinExam = async (e) => {
@@ -126,13 +156,13 @@ export default function MasukUjianPage() {
             </h1>
             <p className={styles.authSubtitle}>
               {step === 1
-                ? 'Masukkan kode ujian yang diberikan guru Anda'
+                ? 'Scan QR Code atau masukkan kode ujian dari guru Anda'
                 : 'Lengkapi data diri Anda untuk memulai ujian'}
             </p>
           </div>
 
           {step === 1 ? (
-            <form onSubmit={handleCheckCode} className={styles.authForm}>
+            <div className={styles.authForm}>
               {error && (
                 <div className={styles.authError}>
                   <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -143,47 +173,67 @@ export default function MasukUjianPage() {
                 </div>
               )}
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="kode-ujian">Kode Ujian</label>
-                <input
-                  id="kode-ujian"
-                  type="text"
-                  className="form-input"
-                  placeholder="Contoh: ABC123"
-                  value={kodeUjian}
-                  onChange={(e) => setKodeUjian(e.target.value.toUpperCase())}
-                  required
-                  maxLength={10}
-                  autoFocus
-                  style={{
-                    fontSize: '1.5rem',
-                    fontWeight: 700,
-                    textAlign: 'center',
-                    letterSpacing: '0.15em',
-                    textTransform: 'uppercase',
-                  }}
-                />
-                <span className="form-hint">
-                  Minta kode ujian dari guru pengawas Anda
+              {/* Quick Scan QR Code Button */}
+              <button
+                type="button"
+                onClick={() => setShowScannerModal(true)}
+                className="w-full flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl border-2 border-sky-400 bg-gradient-to-r from-sky-50 via-blue-50 to-indigo-50 hover:from-sky-100 hover:to-indigo-100 text-sky-800 font-extrabold text-sm transition-all cursor-pointer shadow-sm hover:shadow-md active:scale-[0.98]"
+              >
+                <span className="text-xl">📷</span>
+                <span>Scan QR Code Ujian Cepat</span>
+              </button>
+
+              <div style={{ display: 'flex', alignItems: 'center', margin: '18px 0', gap: '10px' }}>
+                <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }}></div>
+                <span style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
+                  atau ketik manual
                 </span>
+                <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }}></div>
               </div>
 
-              <button
-                type="submit"
-                className="btn btn--accent btn--lg"
-                disabled={loading || kodeUjian.length < 4}
-                style={{ width: '100%' }}
-              >
-                {loading ? (
-                  <>
-                    <span className="spinner spinner--sm"></span>
-                    Memeriksa...
-                  </>
-                ) : (
-                  'Lanjutkan →'
-                )}
-              </button>
-            </form>
+              <form onSubmit={handleCheckCode}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="kode-ujian">Kode Ujian</label>
+                  <input
+                    id="kode-ujian"
+                    type="text"
+                    className="form-input"
+                    placeholder="Contoh: ABC123"
+                    value={kodeUjian}
+                    onChange={(e) => setKodeUjian(e.target.value.toUpperCase())}
+                    required
+                    maxLength={10}
+                    autoFocus
+                    style={{
+                      fontSize: '1.5rem',
+                      fontWeight: 700,
+                      textAlign: 'center',
+                      letterSpacing: '0.15em',
+                      textTransform: 'uppercase',
+                    }}
+                  />
+                  <span className="form-hint">
+                    Minta kode ujian dari guru pengawas Anda
+                  </span>
+                </div>
+
+                <button
+                  type="submit"
+                  className="btn btn--accent btn--lg"
+                  disabled={loading || kodeUjian.length < 4}
+                  style={{ width: '100%', marginTop: '12px' }}
+                >
+                  {loading ? (
+                    <>
+                      <span className="spinner spinner--sm"></span>
+                      Memeriksa...
+                    </>
+                  ) : (
+                    'Lanjutkan →'
+                  )}
+                </button>
+              </form>
+            </div>
           ) : (
             <form onSubmit={handleJoinExam} className={styles.authForm}>
               {error && (
@@ -193,6 +243,12 @@ export default function MasukUjianPage() {
                     <path d="M8 5v3M8 10.5v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                   </svg>
                   {error}
+                </div>
+              )}
+
+              {fromQR && (
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold mb-2">
+                  <span>✨ Terhubung otomatis via QR Code</span>
                 </div>
               )}
 
@@ -248,7 +304,7 @@ export default function MasukUjianPage() {
                 <button
                   type="button"
                   className="btn btn--ghost btn--lg"
-                  onClick={() => { setStep(1); setError(''); }}
+                  onClick={() => { setStep(1); setError(''); setFromQR(false); }}
                   style={{ flex: 1 }}
                 >
                   ← Kembali
@@ -279,6 +335,27 @@ export default function MasukUjianPage() {
           </div>
         </div>
       </div>
+
+      {/* In-App Camera Scanner Modal */}
+      <QRScannerModal
+        isOpen={showScannerModal}
+        onClose={() => setShowScannerModal(false)}
+        onScanSuccess={handleScanSuccess}
+      />
     </div>
+  );
+}
+
+export default function MasukUjianPage() {
+  return (
+    <Suspense
+      fallback={
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', backgroundColor: '#0f172a' }}>
+          <div className="spinner spinner--xl"></div>
+        </div>
+      }
+    >
+      <MasukUjianContent />
+    </Suspense>
   );
 }

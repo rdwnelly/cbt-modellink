@@ -4,12 +4,14 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { EXAM_STATUS_LABELS } from '@/lib/constants';
 import { formatDateTime, formatDuration, isValidGoogleFormUrl, copyToClipboard } from '@/lib/utils';
+import QRCodeModal from '@/components/QRCodeModal';
 import styles from './page.module.css';
 
 export default function SesiPage() {
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [selectedQR, setSelectedQR] = useState(null);
   const [formData, setFormData] = useState({
     title: '',
     googleFormUrl: '',
@@ -180,6 +182,13 @@ export default function SesiPage() {
                       >
                         📋
                       </button>
+                      <button
+                        className={styles.copyBtn}
+                        onClick={() => setSelectedQR(session)}
+                        title="Tampilkan QR Code"
+                      >
+                        📱
+                      </button>
                     </span>
                   </div>
                   <div className={styles.sessionDetail}>
@@ -204,6 +213,13 @@ export default function SesiPage() {
               </div>
               <div className="card__footer">
                 <div className={styles.sessionActions}>
+                  <button
+                    className="btn btn--secondary btn--sm"
+                    onClick={() => setSelectedQR(session)}
+                    title="Tampilkan QR Code Ujian"
+                  >
+                    📱 QR Code
+                  </button>
                   {session.status === 'draft' && (
                     <>
                       <button
@@ -389,6 +405,13 @@ export default function SesiPage() {
           </div>
         </div>
       )}
+
+      {/* QR Code Modal */}
+      <QRCodeModal
+        isOpen={!!selectedQR}
+        onClose={() => setSelectedQR(null)}
+        session={selectedQR}
+      />
     </div>
   );
 }
