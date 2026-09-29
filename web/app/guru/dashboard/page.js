@@ -5,11 +5,30 @@ import { createClient } from '@/lib/supabase/client';
 import {
   STUDENT_STATUS_LABELS,
   VIOLATION_LABELS,
-  VIOLATION_ICONS,
   TOKEN_TYPE_LABELS,
 } from '@/lib/constants';
 import { formatRelativeTime, formatTime, copyToClipboard } from '@/lib/utils';
 import QRCodeModal from '@/components/QRCodeModal';
+import ViolationIcon from '@/components/ViolationIcon';
+import DeviceIcon from '@/components/DeviceIcon';
+import {
+  Copy,
+  QrCode,
+  Clock,
+  Play,
+  Pause,
+  Square,
+  Key,
+  Users,
+  AlertTriangle,
+  RotateCcw,
+  Unlock,
+  LogOut,
+  ClipboardCopy,
+  CheckCircle2,
+  MousePointerClick,
+  X,
+} from 'lucide-react';
 import styles from './page.module.css';
 
 export default function DashboardPage() {
@@ -319,10 +338,10 @@ export default function DashboardPage() {
               <div className="toast__message">{toast.message}</div>
             </div>
             <button
-              className="toast__close"
+              className="toast__close flex items-center justify-center"
               onClick={() => setToasts(prev => prev.filter(t => t.id !== toast.id))}
             >
-              ✕
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         ))}
@@ -351,14 +370,14 @@ export default function DashboardPage() {
                   }}
                   title="Salin kode"
                 >
-                  📋
+                  <Copy className="w-3.5 h-3.5" />
                 </button>
                 <button
                   className={styles.copyBtn}
                   onClick={() => setShowQRModal(true)}
                   title="Tampilkan QR Code Ujian"
                 >
-                  📱
+                  <QrCode className="w-3.5 h-3.5" />
                 </button>
               </span>
             </div>
@@ -367,14 +386,15 @@ export default function DashboardPage() {
         <div className={styles.headerActions}>
           {activeSession?.status === 'active' && sessionRemainingSeconds !== null && (
             <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl shadow-xs">
-              <span className={`text-xs font-bold font-mono ${
+              <span className={`text-xs font-bold font-mono inline-flex items-center gap-1 ${
                 sessionRemainingSeconds <= 300
                   ? 'text-rose-600 animate-pulse'
                   : sessionRemainingSeconds <= 600
                   ? 'text-amber-600'
                   : 'text-slate-700'
               }`}>
-                ⏱️ {formatTimer(sessionRemainingSeconds)}
+                <Clock className="w-3.5 h-3.5" />
+                <span>{formatTimer(sessionRemainingSeconds)}</span>
               </span>
               <div className="flex items-center gap-1 border-l border-slate-200 pl-2">
                 <button
@@ -398,39 +418,46 @@ export default function DashboardPage() {
           )}
 
           {activeSession?.status === 'draft' && (
-            <button className="btn btn--accent" onClick={() => handleSessionAction('active')}>
-              ▶️ Mulai Ujian
+            <button className="btn btn--accent inline-flex items-center gap-1.5" onClick={() => handleSessionAction('active')}>
+              <Play className="w-4 h-4 fill-white" />
+              <span>Mulai Ujian</span>
             </button>
           )}
           {activeSession?.status === 'active' && (
             <>
-              <button className="btn btn--warning btn--sm" onClick={() => handleSessionAction('paused')}>
-                ⏸ Jeda
+              <button className="btn btn--warning btn--sm inline-flex items-center gap-1" onClick={() => handleSessionAction('paused')}>
+                <Pause className="w-3.5 h-3.5" />
+                <span>Jeda</span>
               </button>
-              <button className="btn btn--danger btn--sm" onClick={() => handleSessionAction('ended')}>
-                ⏹ Akhiri
+              <button className="btn btn--danger btn--sm inline-flex items-center gap-1" onClick={() => handleSessionAction('ended')}>
+                <Square className="w-3.5 h-3.5" />
+                <span>Akhiri</span>
               </button>
             </>
           )}
           {activeSession?.status === 'paused' && (
             <>
-              <button className="btn btn--accent btn--sm" onClick={() => handleSessionAction('active')}>
-                ▶️ Lanjutkan
+              <button className="btn btn--accent btn--sm inline-flex items-center gap-1" onClick={() => handleSessionAction('active')}>
+                <Play className="w-3.5 h-3.5 fill-white" />
+                <span>Lanjutkan</span>
               </button>
-              <button className="btn btn--danger btn--sm" onClick={() => handleSessionAction('ended')}>
-                ⏹ Akhiri
+              <button className="btn btn--danger btn--sm inline-flex items-center gap-1" onClick={() => handleSessionAction('ended')}>
+                <Square className="w-3.5 h-3.5" />
+                <span>Akhiri</span>
               </button>
             </>
           )}
           <button
-            className="btn btn--secondary btn--sm"
+            className="btn btn--secondary btn--sm inline-flex items-center gap-1.5"
             onClick={() => setShowQRModal(true)}
             title="Tampilkan QR Code Ujian Cepat"
           >
-            📱 QR Code
+            <QrCode className="w-3.5 h-3.5" />
+            <span>QR Code</span>
           </button>
-          <button className="btn btn--ghost btn--sm" onClick={() => setShowTokenModal(true)}>
-            🔑 Token
+          <button className="btn btn--ghost btn--sm inline-flex items-center gap-1.5" onClick={() => setShowTokenModal(true)}>
+            <Key className="w-3.5 h-3.5" />
+            <span>Token</span>
           </button>
         </div>
       </header>
@@ -498,7 +525,9 @@ export default function DashboardPage() {
           <div className={styles.studentList}>
             {filteredStudents.length === 0 ? (
               <div className="empty-state">
-                <div className="empty-state__icon">👥</div>
+                <div className="empty-state__icon">
+                  <Users className="w-12 h-12 text-slate-300 mx-auto mb-2" />
+                </div>
                 <div className="empty-state__title">Belum ada peserta</div>
                 <div className="empty-state__description">
                   Siswa yang bergabung akan muncul di sini secara otomatis.
@@ -520,7 +549,7 @@ export default function DashboardPage() {
                       {student.student_class}
                       {student.device_type && (
                         <span className={styles.deviceBadge}>
-                          {student.device_type === 'android' ? '📱' : student.device_type === 'ios' ? '🍎' : '💻'}
+                          <DeviceIcon type={student.device_type} className="w-3.5 h-3.5 text-slate-500 inline" />
                         </span>
                       )}
                     </div>
@@ -532,7 +561,8 @@ export default function DashboardPage() {
                     </span>
                     {student.violation_count > 0 && (
                       <span className={styles.violationBadge}>
-                        ⚠️ {student.violation_count}
+                        <AlertTriangle className="w-3 h-3 text-rose-500 inline mr-1" />
+                        {student.violation_count}
                       </span>
                     )}
                   </div>
@@ -550,19 +580,21 @@ export default function DashboardPage() {
                 <h2 className={styles.panelTitle}>Detail Siswa</h2>
                 <div className={styles.panelActions}>
                   <button
-                    className="btn btn--warning btn--sm"
+                    className="btn btn--warning btn--sm inline-flex items-center gap-1"
                     onClick={() => setShowResetModal(true)}
                   >
-                    🔄 Reset
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset</span>
                   </button>
                   <button
-                    className="btn btn--ghost btn--sm"
+                    className="btn btn--ghost btn--sm inline-flex items-center gap-1"
                     onClick={() => {
                       setSelectedStudent(selectedStudent);
                       setShowTokenModal(true);
                     }}
                   >
-                    🔑 Token
+                    <Key className="w-3.5 h-3.5" />
+                    <span>Token</span>
                   </button>
                 </div>
               </div>
@@ -592,8 +624,13 @@ export default function DashboardPage() {
                 <div className={styles.detailRow}>
                   <span className={styles.detailLabel}>Perangkat</span>
                   <span className={styles.detailValue}>
-                    {selectedStudent.device_type === 'android' ? '📱 Android' :
-                     selectedStudent.device_type === 'ios' ? '🍎 iOS' : '💻 Web'}
+                    <span className="inline-flex items-center gap-1.5">
+                      <DeviceIcon type={selectedStudent.device_type} className="w-4 h-4 text-slate-500" />
+                      <span>
+                        {selectedStudent.device_type === 'android' ? 'Android' :
+                         selectedStudent.device_type === 'ios' ? 'iOS' : 'Web Browser'}
+                      </span>
+                    </span>
                   </span>
                 </div>
                 <div className={styles.detailRow}>
@@ -621,7 +658,7 @@ export default function DashboardPage() {
                     .map(v => (
                       <div key={v.id} className={styles.violationItem}>
                         <div className={styles.violationIcon}>
-                          {VIOLATION_ICONS[v.type] || '⚠️'}
+                          <ViolationIcon type={v.type} className="w-4 h-4 text-amber-500" />
                         </div>
                         <div className={styles.violationContent}>
                           <span className={styles.violationType}>
@@ -639,7 +676,10 @@ export default function DashboardPage() {
                   }
                   {violations.filter(v => v.student_session_id === selectedStudent.id).length === 0 && (
                     <div className={styles.noViolations}>
-                      ✅ Tidak ada pelanggaran
+                      <span className="inline-flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                        <span>Tidak ada pelanggaran</span>
+                      </span>
                     </div>
                   )}
                 </div>
@@ -647,7 +687,9 @@ export default function DashboardPage() {
             </>
           ) : (
             <div className="empty-state">
-              <div className="empty-state__icon">👆</div>
+              <div className="empty-state__icon">
+                <MousePointerClick className="w-12 h-12 text-slate-300 mx-auto mb-2" />
+              </div>
               <div className="empty-state__title">Pilih Siswa</div>
               <div className="empty-state__description">
                 Klik pada siswa di daftar untuk melihat detail dan riwayat pelanggaran.
@@ -663,7 +705,9 @@ export default function DashboardPage() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal__header">
               <h3 className="modal__title">Buat Token</h3>
-              <button className="modal__close" onClick={() => setShowTokenModal(false)}>✕</button>
+              <button className="modal__close" onClick={() => setShowTokenModal(false)}>
+                <X className="w-4 h-4" />
+              </button>
             </div>
             <div className="modal__body">
               <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', marginBottom: 'var(--space-4)' }}>
@@ -673,13 +717,22 @@ export default function DashboardPage() {
               </p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
                 <button className="btn btn--primary" onClick={() => handleGenerateToken('unlock')}>
-                  🔓 {TOKEN_TYPE_LABELS.unlock}
+                  <span className="inline-flex items-center justify-center gap-2">
+                    <Unlock className="w-4 h-4 text-emerald-300" />
+                    <span>{TOKEN_TYPE_LABELS.unlock}</span>
+                  </span>
                 </button>
                 <button className="btn btn--accent" onClick={() => handleGenerateToken('exit')}>
-                  🚪 {TOKEN_TYPE_LABELS.exit}
+                  <span className="inline-flex items-center justify-center gap-2">
+                    <LogOut className="w-4 h-4 text-sky-200" />
+                    <span>{TOKEN_TYPE_LABELS.exit}</span>
+                  </span>
                 </button>
                 <button className="btn btn--ghost" onClick={() => handleGenerateToken('copy_paste_allow')}>
-                  📋 {TOKEN_TYPE_LABELS.copy_paste_allow}
+                  <span className="inline-flex items-center justify-center gap-2">
+                    <ClipboardCopy className="w-4 h-4 text-slate-600" />
+                    <span>{TOKEN_TYPE_LABELS.copy_paste_allow}</span>
+                  </span>
                 </button>
               </div>
             </div>
@@ -693,7 +746,9 @@ export default function DashboardPage() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal__header">
               <h3 className="modal__title">Reset Sesi Siswa</h3>
-              <button className="modal__close" onClick={() => setShowResetModal(false)}>✕</button>
+              <button className="modal__close" onClick={() => setShowResetModal(false)}>
+                <X className="w-4 h-4" />
+              </button>
             </div>
             <div className="modal__body">
               <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', marginBottom: 'var(--space-4)' }}>
@@ -705,8 +760,9 @@ export default function DashboardPage() {
               <button className="btn btn--ghost" onClick={() => setShowResetModal(false)}>
                 Batal
               </button>
-              <button className="btn btn--warning" onClick={() => handleResetStudent(selectedStudent.id)}>
-                🔄 Reset Sesi
+              <button className="btn btn--warning inline-flex items-center gap-1.5" onClick={() => handleResetStudent(selectedStudent.id)}>
+                <RotateCcw className="w-4 h-4" />
+                <span>Reset Sesi</span>
               </button>
             </div>
           </div>

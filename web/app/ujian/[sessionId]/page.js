@@ -5,6 +5,17 @@ import { useParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { VIOLATION_LABELS } from '@/lib/constants';
 import {
+  AlertCircle,
+  AlertTriangle,
+  Lock,
+  CheckCircle2,
+  Sparkles,
+  Clock,
+  Volume2,
+  WifiOff,
+  Maximize2,
+} from 'lucide-react';
+import {
   initAudio,
   playViolationBeep,
   playLockedAlarm,
@@ -561,7 +572,9 @@ export default function UjianPage() {
   if (status === 'error') {
     return (
       <div className={styles.errorScreen}>
-        <div className={styles.errorIcon}>❌</div>
+        <div className={styles.errorIcon}>
+          <AlertCircle className="w-12 h-12 text-rose-500 mx-auto" />
+        </div>
         <h2>Sesi Tidak Ditemukan</h2>
         <p>Sesi ujian tidak valid atau sudah berakhir.</p>
         <a href="/masuk-ujian" className="btn btn--primary">
@@ -574,7 +587,9 @@ export default function UjianPage() {
   if (status === 'locked') {
     return (
       <div className={styles.lockedScreen}>
-        <div className={styles.lockedIcon}>🔒</div>
+        <div className={styles.lockedIcon}>
+          <Lock className="w-12 h-12 text-amber-500 mx-auto" />
+        </div>
         <h2 className={styles.lockedTitle}>Sesi Anda Terkunci</h2>
         <p className={styles.lockedMessage}>
           Anda telah mencapai batas pelanggaran ({violationCount}/{maxViolations}).
@@ -597,13 +612,15 @@ export default function UjianPage() {
             </button>
           </div>
           {tokenError && (
-            <p style={{ color: '#ef4444', fontSize: '0.875rem', marginTop: '8px', fontWeight: 500 }}>
-              ⚠️ {tokenError}
+            <p style={{ color: '#ef4444', fontSize: '0.875rem', marginTop: '8px', fontWeight: 500 }} className="inline-flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
+              <span>{tokenError}</span>
             </p>
           )}
           {tokenSuccess && (
-            <p style={{ color: '#10b981', fontSize: '0.875rem', marginTop: '8px', fontWeight: 500 }}>
-              ✅ {tokenSuccess}
+            <p style={{ color: '#10b981', fontSize: '0.875rem', marginTop: '8px', fontWeight: 500 }} className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+              <span>{tokenSuccess}</span>
             </p>
           )}
         </form>
@@ -619,7 +636,9 @@ export default function UjianPage() {
   if (status === 'completed') {
     return (
       <div className={styles.completedScreen}>
-        <div className={styles.completedIcon}>🏁</div>
+        <div className={styles.completedIcon}>
+          <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
+        </div>
         <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginBottom: '8px' }}>
           Ujian Telah Selesai
         </h2>
@@ -655,7 +674,14 @@ export default function UjianPage() {
               fontWeight: 700,
               color: violationCount > 0 ? '#ef4444' : '#10b981',
             }}>
-              {violationCount === 0 ? '0 (Jujur & Tertib ✨)' : `${violationCount} kali`}
+              {violationCount === 0 ? (
+                <span className="inline-flex items-center gap-1">
+                  <span>0 (Jujur & Tertib)</span>
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                </span>
+              ) : (
+                `${violationCount} kali`
+              )}
             </span>
           </div>
         </div>
@@ -673,7 +699,9 @@ export default function UjianPage() {
       {warning && (
         <div className={styles.warningOverlay}>
           <div className={styles.warningContent}>
-            <span className={styles.warningIcon}>⚠️</span>
+            <span className={styles.warningIcon}>
+              <AlertTriangle className="w-5 h-5 text-amber-500 inline" />
+            </span>
             <span className={styles.warningText}>
               Pelanggaran Terdeteksi: {warning.message}
             </span>
@@ -687,8 +715,9 @@ export default function UjianPage() {
       {/* Exam Header */}
       <div className={styles.examHeader}>
         <div className={styles.examInfo}>
-          <span className={styles.examTitle}>
-            🔒 {sessionData?.examTitle || 'Ujian CBT E School'}
+          <span className={`${styles.examTitle} inline-flex items-center gap-1.5`}>
+            <Lock className="w-4 h-4 text-sky-400 shrink-0" />
+            <span>{sessionData?.examTitle || 'Ujian CBT E School'}</span>
           </span>
           <div className={styles.examMeta}>
             {/* Countdown Timer Badge */}
@@ -700,18 +729,20 @@ export default function UjianPage() {
                   ? 'bg-amber-50 text-amber-800 border-amber-300'
                   : 'bg-sky-50 text-sky-800 border-sky-200'
               }`}>
-                <span>{remainingSeconds <= 300 ? '🚨' : '⏱️'}</span>
+                <span>{remainingSeconds <= 300 ? <AlertCircle className="w-3.5 h-3.5 text-rose-600" /> : <Clock className="w-3.5 h-3.5" />}</span>
                 <span>Sisa: {formatTimer(remainingSeconds)}</span>
               </span>
             )}
 
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-              🔊 Audio Alert
+              <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Audio Alert</span>
             </span>
 
             {!isOnline && (
-              <span className={styles.offlineBadge}>
-                📡 Offline
+              <span className={`${styles.offlineBadge} inline-flex items-center gap-1`}>
+                <WifiOff className="w-3.5 h-3.5" />
+                <span>Offline</span>
               </span>
             )}
             <span className={styles.violationCounter}>
@@ -720,8 +751,9 @@ export default function UjianPage() {
           </div>
         </div>
         {!isFullscreen && (
-          <button className="btn btn--accent btn--sm" onClick={() => { initAudio(); requestFullscreen(); }}>
-            🖥️ Layar Penuh
+          <button className="btn btn--accent btn--sm inline-flex items-center gap-1.5" onClick={() => { initAudio(); requestFullscreen(); }}>
+            <Maximize2 className="w-4 h-4" />
+            <span>Layar Penuh</span>
           </button>
         )}
       </div>

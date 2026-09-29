@@ -1,8 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { EXAM_STATUS_LABELS, VIOLATION_LABELS, VIOLATION_ICONS, STUDENT_STATUS_LABELS } from '@/lib/constants';
+import { EXAM_STATUS_LABELS, VIOLATION_LABELS, STUDENT_STATUS_LABELS } from '@/lib/constants';
 import { formatDateTime, formatTime } from '@/lib/utils';
+import { BarChart2 } from 'lucide-react';
+import DeviceIcon from '@/components/DeviceIcon';
 import styles from '../sesi/page.module.css';
 
 export default function LaporanPage() {
@@ -171,8 +173,13 @@ export default function LaporanPage() {
                             </span>
                           </td>
                           <td>
-                            {student.device_type === 'android' ? '📱 Android' :
-                             student.device_type === 'ios' ? '🍎 iOS' : '💻 Web'}
+                            <span className="inline-flex items-center gap-1.5">
+                              <DeviceIcon type={student.device_type} className="w-4 h-4 text-slate-500" />
+                              <span>
+                                {student.device_type === 'android' ? 'Android' :
+                                 student.device_type === 'ios' ? 'iOS' : 'Web Browser'}
+                              </span>
+                            </span>
                           </td>
                           <td>
                             <span style={{
@@ -195,7 +202,9 @@ export default function LaporanPage() {
           ) : (
             <div className="card">
               <div className="empty-state">
-                <div className="empty-state__icon">📊</div>
+                <div className="empty-state__icon">
+                  <BarChart2 className="w-12 h-12 text-slate-300 mx-auto mb-2" />
+                </div>
                 <div className="empty-state__title">Pilih Sesi Ujian</div>
                 <div className="empty-state__description">
                   Pilih sesi ujian di panel kiri untuk melihat laporan lengkap.

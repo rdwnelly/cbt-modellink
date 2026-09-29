@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { Plus, Trash2, X, Check } from 'lucide-react';
 import styles from '../../guru/sesi/page.module.css';
 
 export default function KelasPage() {
@@ -86,8 +87,9 @@ export default function KelasPage() {
           <h1 className={styles.pageTitle}>Manajemen Kelas</h1>
           <p className={styles.pageSubtitle}>Kelola daftar kelas dan siswa per kelas</p>
         </div>
-        <button className="btn btn--primary" onClick={() => setShowAddModal(true)}>
-          ➕ Tambah Kelas
+        <button className="btn btn--primary inline-flex items-center gap-1.5" onClick={() => setShowAddModal(true)}>
+          <Plus className="w-4 h-4" />
+          <span>Tambah Kelas</span>
         </button>
       </header>
 
@@ -112,10 +114,11 @@ export default function KelasPage() {
                   <td>{cls.students?.[0]?.count || 0} siswa</td>
                   <td>
                     <button
-                      className="btn btn--danger btn--sm"
+                      className="btn btn--danger btn--sm inline-flex items-center gap-1"
                       onClick={() => handleDeleteClass(cls.id)}
                     >
-                      🗑 Hapus
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Hapus</span>
                     </button>
                   </td>
                 </tr>
@@ -137,7 +140,9 @@ export default function KelasPage() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal__header">
               <h3 className="modal__title">Tambah Kelas</h3>
-              <button className="modal__close" onClick={() => setShowAddModal(false)}>✕</button>
+              <button className="modal__close" onClick={() => setShowAddModal(false)}>
+                <X className="w-4 h-4" />
+              </button>
             </div>
             <form onSubmit={handleAddClass}>
               <div className="modal__body">
@@ -180,8 +185,8 @@ export default function KelasPage() {
               </div>
               <div className="modal__footer">
                 <button type="button" className="btn btn--ghost" onClick={() => setShowAddModal(false)}>Batal</button>
-                <button type="submit" className="btn btn--primary" disabled={creating}>
-                  {creating ? <><span className="spinner spinner--sm"></span> Menambah...</> : '✅ Tambah'}
+                <button type="submit" className="btn btn--primary flex items-center justify-center gap-1.5" disabled={creating}>
+                  {creating ? <><span className="spinner spinner--sm"></span> Menambah...</> : <><Check className="w-4 h-4" /> Tambah</>}
                 </button>
               </div>
             </form>

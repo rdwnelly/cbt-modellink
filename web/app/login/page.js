@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import { GraduationCap, ShieldCheck, Users } from 'lucide-react';
 import styles from './page.module.css';
 
 export default function LoginPage() {
@@ -179,22 +180,25 @@ export default function LoginPage() {
                   onClick={() => { setEmail('guru@demo.sch.id'); setPassword('guru123456'); }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 transition-colors cursor-pointer"
                 >
-                  👨‍🏫 Guru Demo
+                  <GraduationCap className="w-3.5 h-3.5" />
+                  <span>Guru Demo</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => { setEmail('admin@demo.sch.id'); setPassword('admin123456'); }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-colors cursor-pointer"
                 >
-                  🛡️ Admin Demo
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Admin Demo</span>
                 </button>
               </div>
             </div>
           </form>
 
           <div className={styles.authFooter}>
-            <Link href="/masuk-ujian" className={styles.authLink}>
-              🎓 Siswa? Masuk ke ujian di sini
+            <Link href="/masuk-ujian" className={`${styles.authLink} inline-flex items-center gap-1.5`}>
+              <Users className="w-4 h-4 text-sky-600" />
+              <span>Siswa? Masuk ke ujian di sini</span>
             </Link>
           </div>
         </div>

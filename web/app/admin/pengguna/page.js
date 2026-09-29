@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { Plus, GraduationCap, Users, X, Check } from 'lucide-react';
 import styles from '../../guru/sesi/page.module.css';
 
 export default function PenggunaPage() {
@@ -90,24 +91,27 @@ export default function PenggunaPage() {
           <h1 className={styles.pageTitle}>Manajemen Pengguna</h1>
           <p className={styles.pageSubtitle}>Kelola akun guru, admin, dan data siswa</p>
         </div>
-        <button className="btn btn--primary" onClick={() => setShowAddModal(true)}>
-          ➕ Tambah {activeTab === 'guru' ? 'Guru/Admin' : 'Siswa'}
+        <button className="btn btn--primary inline-flex items-center gap-1.5" onClick={() => setShowAddModal(true)}>
+          <Plus className="w-4 h-4" />
+          <span>Tambah {activeTab === 'guru' ? 'Guru/Admin' : 'Siswa'}</span>
         </button>
       </header>
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-4)' }}>
         <button
-          className={`btn ${activeTab === 'guru' ? 'btn--primary' : 'btn--ghost'} btn--sm`}
+          className={`btn ${activeTab === 'guru' ? 'btn--primary' : 'btn--ghost'} btn--sm inline-flex items-center gap-1.5`}
           onClick={() => setActiveTab('guru')}
         >
-          👨‍🏫 Guru & Admin ({profiles.length})
+          <GraduationCap className="w-4 h-4" />
+          <span>Guru & Admin ({profiles.length})</span>
         </button>
         <button
-          className={`btn ${activeTab === 'siswa' ? 'btn--primary' : 'btn--ghost'} btn--sm`}
+          className={`btn ${activeTab === 'siswa' ? 'btn--primary' : 'btn--ghost'} btn--sm inline-flex items-center gap-1.5`}
           onClick={() => setActiveTab('siswa')}
         >
-          🎓 Siswa ({students.length})
+          <Users className="w-4 h-4" />
+          <span>Siswa ({students.length})</span>
         </button>
       </div>
 
@@ -195,7 +199,9 @@ export default function PenggunaPage() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal__header">
               <h3 className="modal__title">Tambah Guru/Admin</h3>
-              <button className="modal__close" onClick={() => setShowAddModal(false)}>✕</button>
+              <button className="modal__close" onClick={() => setShowAddModal(false)}>
+                <X className="w-4 h-4" />
+              </button>
             </div>
             <form onSubmit={handleAddUser}>
               <div className="modal__body">
@@ -259,8 +265,8 @@ export default function PenggunaPage() {
               </div>
               <div className="modal__footer">
                 <button type="button" className="btn btn--ghost" onClick={() => setShowAddModal(false)}>Batal</button>
-                <button type="submit" className="btn btn--primary" disabled={creating}>
-                  {creating ? <><span className="spinner spinner--sm"></span> Menambah...</> : '✅ Tambah'}
+                <button type="submit" className="btn btn--primary flex items-center justify-center gap-1.5" disabled={creating}>
+                  {creating ? <><span className="spinner spinner--sm"></span> Menambah...</> : <><Check className="w-4 h-4" /> Tambah</>}
                 </button>
               </div>
             </form>

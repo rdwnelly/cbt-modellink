@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import { QrCode, Sparkles, BookOpen, ArrowRight, ArrowLeft, Play, GraduationCap } from 'lucide-react';
 import QRScannerModal from '@/components/QRScannerModal';
 import styles from '../login/page.module.css';
 
@@ -179,7 +180,7 @@ function MasukUjianContent() {
                 onClick={() => setShowScannerModal(true)}
                 className="w-full flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl border-2 border-sky-400 bg-gradient-to-r from-sky-50 via-blue-50 to-indigo-50 hover:from-sky-100 hover:to-indigo-100 text-sky-800 font-extrabold text-sm transition-all cursor-pointer shadow-sm hover:shadow-md active:scale-[0.98]"
               >
-                <span className="text-xl">📷</span>
+                <QrCode className="w-5 h-5 text-sky-600" />
                 <span>Scan QR Code Ujian Cepat</span>
               </button>
 
@@ -229,7 +230,10 @@ function MasukUjianContent() {
                       Memeriksa...
                     </>
                   ) : (
-                    'Lanjutkan →'
+                    <span className="inline-flex items-center gap-1.5 justify-center">
+                      <span>Lanjutkan</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </span>
                   )}
                 </button>
               </form>
@@ -248,13 +252,17 @@ function MasukUjianContent() {
 
               {fromQR && (
                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold mb-2">
-                  <span>✨ Terhubung otomatis via QR Code</span>
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Terhubung otomatis via QR Code</span>
                 </div>
               )}
 
               {examInfo && (
                 <div className={styles.authExamInfo}>
-                  <span className={styles.authExamTitle}>📝 {examInfo.title}</span>
+                  <span className={`${styles.authExamTitle} inline-flex items-center gap-1.5`}>
+                    <BookOpen className="w-4 h-4 text-sky-600 shrink-0" />
+                    <span>{examInfo.title}</span>
+                  </span>
                   <span className={styles.authExamDetail}>
                     Kode: {kodeUjian} • Durasi: {examInfo.duration} menit
                   </span>
@@ -307,7 +315,10 @@ function MasukUjianContent() {
                   onClick={() => { setStep(1); setError(''); setFromQR(false); }}
                   style={{ flex: 1 }}
                 >
-                  ← Kembali
+                  <span className="inline-flex items-center gap-1.5 justify-center">
+                    <ArrowLeft className="w-4 h-4" />
+                    <span>Kembali</span>
+                  </span>
                 </button>
                 <button
                   type="submit"
@@ -321,7 +332,10 @@ function MasukUjianContent() {
                       Memproses...
                     </>
                   ) : (
-                    '🚀 Mulai Ujian'
+                    <span className="inline-flex items-center gap-1.5 justify-center">
+                      <Play className="w-4 h-4 fill-white" />
+                      <span>Mulai Ujian</span>
+                    </span>
                   )}
                 </button>
               </div>
@@ -329,8 +343,9 @@ function MasukUjianContent() {
           )}
 
           <div className={styles.authFooter}>
-            <Link href="/login" className={styles.authLink}>
-              🏫 Guru? Login ke dashboard di sini
+            <Link href="/login" className={`${styles.authLink} inline-flex items-center gap-1.5`}>
+              <GraduationCap className="w-4 h-4 text-sky-600" />
+              <span>Guru? Login ke dashboard di sini</span>
             </Link>
           </div>
         </div>

@@ -1,4 +1,20 @@
 import Link from 'next/link';
+import {
+  LogIn,
+  GraduationCap,
+  ShieldCheck,
+  BarChart2,
+  Zap,
+  Smartphone,
+  Shield,
+  Eye,
+  BarChart3,
+  RotateCcw,
+  FileText,
+  KeyRound,
+  Tablet,
+  Laptop,
+} from 'lucide-react';
 import styles from './page.module.css';
 
 export default function Home() {
@@ -57,31 +73,33 @@ export default function Home() {
             dan pantau semua peserta dari satu dashboard.
           </p>
           <div className={styles.heroActions}>
-            <Link href="/masuk-ujian" className="btn btn--accent btn--xl">
-              🎓 Masuk Ujian
+            <Link href="/masuk-ujian" className="btn btn--accent btn--xl inline-flex items-center gap-2">
+              <LogIn className="w-5 h-5" />
+              <span>Masuk Ujian</span>
             </Link>
-            <Link href="/login" className="btn btn--ghost btn--xl">
-              🏫 Dashboard Guru
+            <Link href="/login" className="btn btn--ghost btn--xl inline-flex items-center gap-2">
+              <GraduationCap className="w-5 h-5 text-sky-400" />
+              <span>Dashboard Guru</span>
             </Link>
           </div>
           <div className={styles.heroStats}>
             <div className={styles.heroStat}>
-              <span className={styles.heroStatValue}>🔒</span>
+              <span className={styles.heroStatValue}><ShieldCheck className="w-6 h-6 text-sky-400 inline" /></span>
               <span className={styles.heroStatLabel}>Kiosk Mode</span>
             </div>
             <div className={styles.heroStatDivider}></div>
             <div className={styles.heroStat}>
-              <span className={styles.heroStatValue}>📊</span>
+              <span className={styles.heroStatValue}><BarChart2 className="w-6 h-6 text-emerald-400 inline" /></span>
               <span className={styles.heroStatLabel}>Live Dashboard</span>
             </div>
             <div className={styles.heroStatDivider}></div>
             <div className={styles.heroStat}>
-              <span className={styles.heroStatValue}>⚡</span>
+              <span className={styles.heroStatValue}><Zap className="w-6 h-6 text-amber-400 inline" /></span>
               <span className={styles.heroStatLabel}>Real-time</span>
             </div>
             <div className={styles.heroStatDivider}></div>
             <div className={styles.heroStat}>
-              <span className={styles.heroStatValue}>📱</span>
+              <span className={styles.heroStatValue}><Smartphone className="w-6 h-6 text-indigo-400 inline" /></span>
               <span className={styles.heroStatLabel}>Multi Device</span>
             </div>
           </div>
@@ -99,8 +117,8 @@ export default function Home() {
           </div>
           <div className={styles.featureGrid}>
             <div className={styles.featureCard}>
-              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)' }}>
-                🔒
+              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Shield className="w-6 h-6 text-white" />
               </div>
               <h3 className={styles.featureTitle}>Kiosk Mode Android</h3>
               <p className={styles.featureDesc}>
@@ -109,8 +127,8 @@ export default function Home() {
               </p>
             </div>
             <div className={styles.featureCard}>
-              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #8b5cf6, #6d28d9)' }}>
-                👁️
+              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #8b5cf6, #6d28d9)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Eye className="w-6 h-6 text-white" />
               </div>
               <h3 className={styles.featureTitle}>Deteksi Kecurangan</h3>
               <p className={styles.featureDesc}>
@@ -119,8 +137,8 @@ export default function Home() {
               </p>
             </div>
             <div className={styles.featureCard}>
-              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #14b8a6, #0d9488)' }}>
-                📊
+              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #14b8a6, #0d9488)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <BarChart3 className="w-6 h-6 text-white" />
               </div>
               <h3 className={styles.featureTitle}>Live Dashboard</h3>
               <p className={styles.featureDesc}>
@@ -129,8 +147,8 @@ export default function Home() {
               </p>
             </div>
             <div className={styles.featureCard}>
-              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #f59e0b, #d97706)' }}>
-                🔄
+              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #f59e0b, #d97706)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <RotateCcw className="w-6 h-6 text-white" />
               </div>
               <h3 className={styles.featureTitle}>Reset Jarak Jauh</h3>
               <p className={styles.featureDesc}>
@@ -139,8 +157,8 @@ export default function Home() {
               </p>
             </div>
             <div className={styles.featureCard}>
-              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #ec4899, #be185d)' }}>
-                📝
+              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #ec4899, #be185d)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <FileText className="w-6 h-6 text-white" />
               </div>
               <h3 className={styles.featureTitle}>Google Form Wrapper</h3>
               <p className={styles.featureDesc}>
@@ -149,8 +167,8 @@ export default function Home() {
               </p>
             </div>
             <div className={styles.featureCard}>
-              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #06b6d4, #0284c7)' }}>
-                🔑
+              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #06b6d4, #0284c7)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <KeyRound className="w-6 h-6 text-white" />
               </div>
               <h3 className={styles.featureTitle}>Sistem Token</h3>
               <p className={styles.featureDesc}>
@@ -226,7 +244,9 @@ export default function Home() {
           </div>
           <div className={styles.platformGrid}>
             <div className={styles.platformCard}>
-              <div className={styles.platformIcon}>📱</div>
+              <div className={styles.platformIcon} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Smartphone className="w-8 h-8 text-sky-500" />
+              </div>
               <h3 className={styles.platformName}>Android</h3>
               <span className={`badge badge--active ${styles.platformBadge}`}>
                 Keamanan Tinggi
@@ -236,7 +256,9 @@ export default function Home() {
               </p>
             </div>
             <div className={styles.platformCard}>
-              <div className={styles.platformIcon}>🍎</div>
+              <div className={styles.platformIcon} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Tablet className="w-8 h-8 text-slate-700" />
+              </div>
               <h3 className={styles.platformName}>iPhone & iPad</h3>
               <span className={`badge badge--joined ${styles.platformBadge}`}>
                 Deteksi & Lapor
@@ -246,7 +268,9 @@ export default function Home() {
               </p>
             </div>
             <div className={styles.platformCard}>
-              <div className={styles.platformIcon}>💻</div>
+              <div className={styles.platformIcon} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Laptop className="w-8 h-8 text-indigo-500" />
+              </div>
               <h3 className={styles.platformName}>Laptop & Chromebook</h3>
               <span className={`badge badge--joined ${styles.platformBadge}`}>
                 Deteksi & Lapor

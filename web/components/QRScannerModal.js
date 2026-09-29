@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { Camera, X, AlertCircle } from 'lucide-react';
 
 export default function QRScannerModal({ isOpen, onClose, onScanSuccess }) {
   const [cameraError, setCameraError] = useState('');
@@ -148,11 +149,12 @@ export default function QRScannerModal({ isOpen, onClose, onScanSuccess }) {
           className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold bg-slate-100 text-slate-500 hover:bg-slate-200 transition-colors cursor-pointer"
           style={{ position: 'absolute', top: '16px', right: '16px' }}
         >
-          ✕
+          <X className="w-4 h-4" />
         </button>
 
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-2 bg-sky-50 text-sky-700">
-          📷 Pemindai Kamera
+          <Camera className="w-3.5 h-3.5" />
+          <span>Pemindai Kamera</span>
         </div>
         <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', marginBottom: '6px' }}>
           Scan QR Code Ujian
@@ -180,7 +182,9 @@ export default function QRScannerModal({ isOpen, onClose, onScanSuccess }) {
 
           {cameraError && (
             <div style={{ padding: '20px', color: '#fca5a5', fontSize: '0.85rem' }}>
-              <div style={{ fontSize: '24px', marginBottom: '8px' }}>⚠️</div>
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
+                <AlertCircle className="w-8 h-8 text-rose-400" />
+              </div>
               <p>{cameraError}</p>
             </div>
           )}
@@ -189,9 +193,10 @@ export default function QRScannerModal({ isOpen, onClose, onScanSuccess }) {
         <button
           type="button"
           onClick={onClose}
-          className="mt-4 px-6 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+          className="mt-4 inline-flex items-center gap-1.5 px-6 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
         >
-          Tutup & Ketik Manual
+          <X className="w-3.5 h-3.5" />
+          <span>Tutup & Ketik Manual</span>
         </button>
       </div>
     </div>

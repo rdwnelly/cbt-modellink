@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
+import { QrCode, Maximize2, Minimize2, X, Copy, Check, Download } from 'lucide-react';
 
 export default function QRCodeModal({ isOpen, onClose, session }) {
   const [qrDataUrl, setQrDataUrl] = useState('');
@@ -113,7 +114,7 @@ export default function QRCodeModal({ isOpen, onClose, session }) {
           <button
             type="button"
             onClick={toggleProjectorMode}
-            className="px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer"
             style={{
               backgroundColor: isProjectorMode ? '#334155' : '#f1f5f9',
               color: isProjectorMode ? '#ffffff' : '#334155',
@@ -121,7 +122,17 @@ export default function QRCodeModal({ isOpen, onClose, session }) {
             }}
             title={isProjectorMode ? 'Keluar Mode Proyektor' : 'Mode Layar Penuh Proyektor'}
           >
-            {isProjectorMode ? '🗗 Perkecil' : '🖥️ Mode Proyektor'}
+            {isProjectorMode ? (
+              <>
+                <Minimize2 className="w-3.5 h-3.5" />
+                <span>Perkecil</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="w-3.5 h-3.5" />
+                <span>Mode Proyektor</span>
+              </>
+            )}
           </button>
           <button
             type="button"
@@ -132,7 +143,7 @@ export default function QRCodeModal({ isOpen, onClose, session }) {
               color: isProjectorMode ? '#ffffff' : '#64748b',
             }}
           >
-            ✕
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -145,7 +156,8 @@ export default function QRCodeModal({ isOpen, onClose, session }) {
               color: isProjectorMode ? '#38bdf8' : '#0284c7',
             }}
           >
-            📱 Scan QR Masuk Ujian Cepat
+            <QrCode className="w-3.5 h-3.5" />
+            <span>Scan QR Masuk Ujian Cepat</span>
           </div>
           <h2
             style={{
@@ -266,7 +278,17 @@ export default function QRCodeModal({ isOpen, onClose, session }) {
               color: '#ffffff',
             }}
           >
-            {copied ? '✅ Tautan Disalin!' : '📋 Salin Tautan Ujian'}
+            {copied ? (
+              <>
+                <Check className="w-3.5 h-3.5" />
+                <span>Tautan Disalin!</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" />
+                <span>Salin Tautan Ujian</span>
+              </>
+            )}
           </button>
           <button
             type="button"
@@ -278,7 +300,8 @@ export default function QRCodeModal({ isOpen, onClose, session }) {
               border: isProjectorMode ? '1px solid #475569' : '1px solid #cbd5e1',
             }}
           >
-            📥 Unduh Gambar QR (.png)
+            <Download className="w-3.5 h-3.5" />
+            <span>Unduh Gambar QR (.png)</span>
           </button>
         </div>
       </div>

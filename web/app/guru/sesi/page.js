@@ -5,6 +5,20 @@ import Link from 'next/link';
 import { EXAM_STATUS_LABELS } from '@/lib/constants';
 import { formatDateTime, formatDuration, isValidGoogleFormUrl, copyToClipboard } from '@/lib/utils';
 import QRCodeModal from '@/components/QRCodeModal';
+import {
+  Plus,
+  FileText,
+  Copy,
+  QrCode,
+  Play,
+  Trash2,
+  LayoutDashboard,
+  Pause,
+  Square,
+  BarChart2,
+  Check,
+  X,
+} from 'lucide-react';
 import styles from './page.module.css';
 
 export default function SesiPage() {
@@ -134,25 +148,29 @@ export default function SesiPage() {
           <h1 className={styles.pageTitle}>Sesi Ujian</h1>
           <p className={styles.pageSubtitle}>Kelola sesi ujian dan pantau peserta</p>
         </div>
-        <button className="btn btn--primary" onClick={() => setShowCreateModal(true)}>
-          ➕ Buat Sesi Baru
+        <button className="btn btn--primary inline-flex items-center gap-1.5" onClick={() => setShowCreateModal(true)}>
+          <Plus className="w-4 h-4" />
+          <span>Buat Sesi Baru</span>
         </button>
       </header>
 
       {sessions.length === 0 ? (
         <div className="card">
           <div className="empty-state">
-            <div className="empty-state__icon">📝</div>
+            <div className="empty-state__icon">
+              <FileText className="w-12 h-12 text-slate-300 mx-auto mb-2" />
+            </div>
             <div className="empty-state__title">Belum ada sesi ujian</div>
             <div className="empty-state__description">
               Buat sesi ujian pertama Anda dengan menautkan Google Form.
             </div>
             <button
-              className="btn btn--primary"
+              className="btn btn--primary inline-flex items-center gap-1.5"
               style={{ marginTop: 'var(--space-4)' }}
               onClick={() => setShowCreateModal(true)}
             >
-              ➕ Buat Sesi Baru
+              <Plus className="w-4 h-4" />
+              <span>Buat Sesi Baru</span>
             </button>
           </div>
         </div>
@@ -180,14 +198,14 @@ export default function SesiPage() {
                         onClick={() => copyToClipboard(session.exam_code)}
                         title="Salin kode"
                       >
-                        📋
+                        <Copy className="w-3.5 h-3.5" />
                       </button>
                       <button
                         className={styles.copyBtn}
                         onClick={() => setSelectedQR(session)}
                         title="Tampilkan QR Code"
                       >
-                        📱
+                        <QrCode className="w-3.5 h-3.5" />
                       </button>
                     </span>
                   </div>
@@ -214,66 +232,75 @@ export default function SesiPage() {
               <div className="card__footer">
                 <div className={styles.sessionActions}>
                   <button
-                    className="btn btn--secondary btn--sm"
+                    className="btn btn--secondary btn--sm inline-flex items-center gap-1.5"
                     onClick={() => setSelectedQR(session)}
                     title="Tampilkan QR Code Ujian"
                   >
-                    📱 QR Code
+                    <QrCode className="w-3.5 h-3.5" />
+                    <span>QR Code</span>
                   </button>
                   {session.status === 'draft' && (
                     <>
                       <button
-                        className="btn btn--accent btn--sm"
+                        className="btn btn--accent btn--sm inline-flex items-center gap-1"
                         onClick={() => handleStatusChange(session.id, 'active')}
                       >
-                        ▶️ Mulai
+                        <Play className="w-3.5 h-3.5 fill-white" />
+                        <span>Mulai</span>
                       </button>
                       <button
-                        className="btn btn--danger btn--sm"
+                        className="btn btn--danger btn--sm inline-flex items-center gap-1"
                         onClick={() => handleDelete(session.id)}
                       >
-                        🗑 Hapus
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Hapus</span>
                       </button>
                     </>
                   )}
                   {session.status === 'active' && (
                     <>
-                      <Link href="/guru/dashboard" className="btn btn--primary btn--sm">
-                        📊 Dashboard
+                      <Link href="/guru/dashboard" className="btn btn--primary btn--sm inline-flex items-center gap-1">
+                        <LayoutDashboard className="w-3.5 h-3.5" />
+                        <span>Dashboard</span>
                       </Link>
                       <button
-                        className="btn btn--warning btn--sm"
+                        className="btn btn--warning btn--sm inline-flex items-center gap-1"
                         onClick={() => handleStatusChange(session.id, 'paused')}
                       >
-                        ⏸ Jeda
+                        <Pause className="w-3.5 h-3.5" />
+                        <span>Jeda</span>
                       </button>
                       <button
-                        className="btn btn--danger btn--sm"
+                        className="btn btn--danger btn--sm inline-flex items-center gap-1"
                         onClick={() => handleStatusChange(session.id, 'ended')}
                       >
-                        ⏹ Akhiri
+                        <Square className="w-3.5 h-3.5" />
+                        <span>Akhiri</span>
                       </button>
                     </>
                   )}
                   {session.status === 'paused' && (
                     <>
                       <button
-                        className="btn btn--accent btn--sm"
+                        className="btn btn--accent btn--sm inline-flex items-center gap-1"
                         onClick={() => handleStatusChange(session.id, 'active')}
                       >
-                        ▶️ Lanjutkan
+                        <Play className="w-3.5 h-3.5 fill-white" />
+                        <span>Lanjutkan</span>
                       </button>
                       <button
-                        className="btn btn--danger btn--sm"
+                        className="btn btn--danger btn--sm inline-flex items-center gap-1"
                         onClick={() => handleStatusChange(session.id, 'ended')}
                       >
-                        ⏹ Akhiri
+                        <Square className="w-3.5 h-3.5" />
+                        <span>Akhiri</span>
                       </button>
                     </>
                   )}
                   {session.status === 'ended' && (
-                    <Link href="/guru/laporan" className="btn btn--ghost btn--sm">
-                      📊 Lihat Laporan
+                    <Link href="/guru/laporan" className="btn btn--ghost btn--sm inline-flex items-center gap-1">
+                      <BarChart2 className="w-3.5 h-3.5" />
+                      <span>Lihat Laporan</span>
                     </Link>
                   )}
                 </div>
@@ -289,7 +316,9 @@ export default function SesiPage() {
           <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '540px' }}>
             <div className="modal__header">
               <h3 className="modal__title">Buat Sesi Ujian Baru</h3>
-              <button className="modal__close" onClick={() => setShowCreateModal(false)}>✕</button>
+              <button className="modal__close" onClick={() => setShowCreateModal(false)}>
+                <X className="w-4 h-4" />
+              </button>
             </div>
             <form onSubmit={handleCreateSession}>
               <div className="modal__body">
@@ -397,7 +426,10 @@ export default function SesiPage() {
                       Membuat...
                     </>
                   ) : (
-                    '✅ Buat Sesi'
+                    <span className="inline-flex items-center gap-1.5">
+                      <Check className="w-4 h-4" />
+                      <span>Buat Sesi</span>
+                    </span>
                   )}
                 </button>
               </div>
