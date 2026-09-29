@@ -51,8 +51,10 @@ class ApiService {
       body: JSON.stringify({
         examCode: examCode.trim().toUpperCase(),
         name: name.trim(),
+        studentName: name.trim(),
         studentClass: studentClass.trim(),
         nis: nis ? nis.trim() : null,
+        studentNis: nis ? nis.trim() : null,
         deviceType: 'android',
       }),
     });

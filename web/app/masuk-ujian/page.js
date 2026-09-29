@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { createClient } from '@/lib/supabase/client';
 import styles from '../login/page.module.css';
 
 export default function MasukUjianPage() {
@@ -66,6 +67,26 @@ export default function MasukUjianPage() {
       if (!res.ok) {
         setError(data.error || 'Gagal masuk ujian.');
         return;
+      }
+
+      // Simpan session data ke localStorage untuk akses instan & offline
+      try {
+        localStorage.setItem(`exam_session_${data.sessionId}`, JSON.stringify(data));
+      } catch (e) {
+        console.warn('Gagal menyimpan session ke localStorage', e);
+      }
+
+      // Login anonymous client jika ada kredensial auth
+      if (data.authCredentials?.email && data.authCredentials?.password) {
+        try {
+          const supabase = createClient();
+          await supabase.auth.signInWithPassword({
+            email: data.authCredentials.email,
+            password: data.authCredentials.password,
+          });
+        } catch (authErr) {
+          console.warn('Student auto-login info:', authErr);
+        }
       }
 
       // Redirect ke halaman ujian

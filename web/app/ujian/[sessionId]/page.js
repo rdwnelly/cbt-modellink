@@ -214,23 +214,96 @@ export default function UjianPage() {
 
   const fetchSessionData = async () => {
     try {
-      // Session data from localStorage (set by masuk-ujian page)
-      const stored = localStorage.getItem(`exam_session_${sessionId}`);
-      if (stored) {
-        const data = JSON.parse(stored);
-        setSessionData(data);
-        setMaxViolations(data.securityPolicy?.max_violations || 5);
-        setStatus('active');
+      // 1. Coba baca dari localStorage dulu untuk render cepat
+      let localData = null;
+      try {
+        const stored = localStorage.getItem(`exam_session_${sessionId}`);
+        if (stored) {
+          localData = JSON.parse(stored);
+          setSessionData(localData);
+          if (localData.securityPolicy?.max_violations) {
+            setMaxViolations(localData.securityPolicy.max_violations);
+          }
+        }
+      } catch (e) {
+        console.warn('LocalStorage read error:', e);
+      }
+
+      // 2. Selalu fetch dari API server untuk data resmi terkini
+      const res = await fetch(`/api/ujian/${sessionId}`);
+      const data = await res.json();
+
+      if (!res.ok) {
+        if (!localData) {
+          setStatus('error');
+        }
         return;
       }
 
-      // Fallback: fetch from API (for page refresh)
-      setStatus('active');
+      setSessionData(data);
+      if (data.securityPolicy?.max_violations) {
+        setMaxViolations(data.securityPolicy.max_violations);
+      }
+      setViolationCount(data.violationCount || 0);
+
+      // Sinkronkan status
+      if (data.status === 'locked') {
+        setStatus('locked');
+      } else if (data.status === 'completed') {
+        setStatus('completed');
+      } else {
+        setStatus('active');
+      }
+
+      // Simpan data terbaru ke localStorage
+      try {
+        localStorage.setItem(`exam_session_${sessionId}`, JSON.stringify(data));
+      } catch (e) {
+        // Ignore quota error
+      }
     } catch (err) {
       console.error('Fetch session error:', err);
-      setStatus('error');
+      // Jika ada data local, tetap izinkan lanjut
+      const stored = typeof window !== 'undefined' ? localStorage.getItem(`exam_session_${sessionId}`) : null;
+      if (stored) {
+        setStatus('active');
+      } else {
+        setStatus('error');
+      }
     }
   };
+
+  // Heartbeat & status sync interval (fallback jika realtime socket bermasalah di jaringan sekolah)
+  useEffect(() => {
+    if (!sessionId || status === 'loading' || status === 'error' || status === 'completed') return;
+
+    const intervalId = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/ujian/${sessionId}`);
+        if (!res.ok) return;
+        const data = await res.json();
+
+        if (data.status === 'locked' && status !== 'locked') {
+          setStatus('locked');
+        } else if (data.status === 'active' && status === 'locked') {
+          // Status di-reset atau dibuka kembali oleh guru
+          setStatus('active');
+          setWarning(null);
+        } else if (data.status === 'completed' && status !== 'completed') {
+          setStatus('completed');
+        }
+
+        if (typeof data.violationCount === 'number') {
+          setViolationCount(data.violationCount);
+        }
+      } catch (err) {
+        // Fallback polling error silently ignored
+      }
+    }, 8000);
+
+    return () => clearInterval(intervalId);
+  }, [sessionId, status]);
+
 
   const reportViolation = useCallback(async (type, description) => {
     // Tambah violation count lokal

@@ -4,7 +4,11 @@ import { detectDeviceType } from '@/lib/utils';
 
 export async function POST(request) {
   try {
-    const { examCode, studentName, studentClass, studentNis } = await request.json();
+    const body = await request.json();
+    const examCode = (body.examCode || '').trim();
+    const studentName = (body.studentName || body.name || '').trim();
+    const studentClass = (body.studentClass || body.kelas || '').trim();
+    const studentNis = (body.studentNis || body.nis || '').trim() || null;
 
     if (!examCode || !studentName || !studentClass) {
       return NextResponse.json(
@@ -37,9 +41,12 @@ export async function POST(request) {
     }
 
     // 2. Buat anonymous user di Supabase Auth
+    const studentEmail = `student_${Date.now()}_${Math.random().toString(36).substring(2, 7)}@cbt.local`;
+    const studentPassword = `temp_${Date.now()}_${Math.random().toString(36).substring(2, 12)}`;
+
     const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-      email: `student_${Date.now()}_${Math.random().toString(36).substr(2, 5)}@cbt.local`,
-      password: `temp_${Date.now()}_${Math.random().toString(36).substr(2, 10)}`,
+      email: studentEmail,
+      password: studentPassword,
       email_confirm: true,
       user_metadata: {
         is_student: true,
@@ -56,11 +63,13 @@ export async function POST(request) {
       );
     }
 
-    // 3. Detect device type dari user agent
+    // 3. Detect device type dari user agent atau body
     const userAgent = request.headers.get('user-agent') || '';
-    let deviceType = 'web';
-    if (/android/i.test(userAgent)) deviceType = 'android';
-    else if (/iPad|iPhone|iPod/.test(userAgent)) deviceType = 'ios';
+    let deviceType = body.deviceType || 'web';
+    if (!body.deviceType) {
+      if (/android/i.test(userAgent)) deviceType = 'android';
+      else if (/iPad|iPhone|iPod/.test(userAgent)) deviceType = 'ios';
+    }
 
     // 4. Buat student session
     const { data: studentSession, error: sessionError } = await supabase
@@ -68,9 +77,9 @@ export async function POST(request) {
       .insert({
         exam_session_id: examSession.id,
         student_auth_id: authData.user.id,
-        student_name: studentName.trim(),
-        student_class: studentClass.trim(),
-        student_nis: studentNis || null,
+        student_name: studentName,
+        student_class: studentClass,
+        student_nis: studentNis,
         device_type: deviceType,
         device_info: { user_agent: userAgent },
         status: 'active',
@@ -93,12 +102,17 @@ export async function POST(request) {
       );
     }
 
-    // 5. Return session ID dan info untuk client
+    // 5. Return session ID, examSessionId dan info untuk client
     return NextResponse.json({
       sessionId: studentSession.id,
+      examSessionId: examSession.id,
       examTitle: examSession.title,
       googleFormUrl: examSession.google_form_url,
       securityPolicy: examSession.security_policy,
+      authCredentials: {
+        email: studentEmail,
+        password: studentPassword,
+      },
     });
   } catch (err) {
     console.error('Masuk ujian error:', err);

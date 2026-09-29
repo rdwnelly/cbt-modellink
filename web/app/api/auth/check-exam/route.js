@@ -62,3 +62,67 @@ export async function POST(request) {
     );
   }
 }
+
+export async function GET(request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const examCode = searchParams.get('code') || searchParams.get('examCode');
+
+    if (!examCode || examCode.length < 4) {
+      return NextResponse.json(
+        { error: 'Kode ujian tidak valid.' },
+        { status: 400 }
+      );
+    }
+
+    const supabase = createAdminClient();
+
+    const { data: session, error } = await supabase
+      .from('exam_sessions')
+      .select('id, title, duration_minutes, status, start_time')
+      .eq('exam_code', examCode.toUpperCase())
+      .single();
+
+    if (error || !session) {
+      return NextResponse.json(
+        { error: 'Kode ujian tidak ditemukan. Periksa kembali kode yang Anda masukkan.' },
+        { status: 404 }
+      );
+    }
+
+    if (session.status === 'draft') {
+      return NextResponse.json(
+        { error: 'Ujian belum dimulai. Tunggu instruksi dari guru Anda.' },
+        { status: 403 }
+      );
+    }
+
+    if (session.status === 'ended') {
+      return NextResponse.json(
+        { error: 'Ujian sudah berakhir.' },
+        { status: 403 }
+      );
+    }
+
+    if (session.status === 'paused') {
+      return NextResponse.json(
+        { error: 'Ujian sedang dijeda. Tunggu guru melanjutkan ujian.' },
+        { status: 403 }
+      );
+    }
+
+    return NextResponse.json({
+      id: session.id,
+      title: session.title,
+      duration: session.duration_minutes,
+      status: session.status,
+    });
+  } catch (err) {
+    console.error('Check exam GET error:', err);
+    return NextResponse.json(
+      { error: 'Terjadi kesalahan server.' },
+      { status: 500 }
+    );
+  }
+}
+
