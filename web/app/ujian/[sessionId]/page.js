@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { VIOLATION_LABELS } from '@/lib/constants';
+import { initAudio, playViolationBeep, playLockedAlarm, playUnlockSuccessSound } from '@/lib/audio';
 import styles from './page.module.css';
 
 export default function UjianPage() {
@@ -304,6 +305,13 @@ export default function UjianPage() {
     return () => clearInterval(intervalId);
   }, [sessionId, status]);
 
+  // Efek suara sirine jika status berubah menjadi locked
+  useEffect(() => {
+    if (status === 'locked') {
+      playLockedAlarm();
+    }
+  }, [status]);
+
 
   const reportViolation = useCallback(async (type, description) => {
     // Tambah violation count lokal
@@ -368,6 +376,9 @@ export default function UjianPage() {
   };
 
   const showWarning = (type) => {
+    // 🔊 Bunyikan alarm peringatan & getaran khusus pada HP siswa
+    playViolationBeep();
+
     setWarning({
       type,
       message: VIOLATION_LABELS[type] || type,
@@ -413,6 +424,8 @@ export default function UjianPage() {
       if (!res.ok) {
         setTokenError(data.error || 'Token tidak valid.');
       } else {
+        // 🎵 Bunyikan nada harmonis berhasil buka kunci
+        playUnlockSuccessSound();
         setTokenSuccess('Kunci berhasil dibuka! Melanjutkan ujian...');
         setTimeout(() => {
           setStatus('active');
@@ -541,6 +554,9 @@ export default function UjianPage() {
             🔒 {sessionData?.examTitle || 'Ujian CBT E School'}
           </span>
           <div className={styles.examMeta}>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              🔊 Audio Alert Aktif
+            </span>
             {!isOnline && (
               <span className={styles.offlineBadge}>
                 📡 Offline
@@ -552,7 +568,7 @@ export default function UjianPage() {
           </div>
         </div>
         {!isFullscreen && (
-          <button className="btn btn--accent btn--sm" onClick={requestFullscreen}>
+          <button className="btn btn--accent btn--sm" onClick={() => { initAudio(); requestFullscreen(); }}>
             🖥️ Layar Penuh
           </button>
         )}

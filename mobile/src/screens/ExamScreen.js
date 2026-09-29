@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Modal,
   TextInput,
+  Vibration,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { StatusBar } from 'expo-status-bar';
@@ -117,12 +118,72 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
     };
   }, [sessionData]);
 
+  // Helper memutar audio alert & getaran pada hp siswa
+  const playDeviceAlertSound = (isLockAlert = false) => {
+    try {
+      if (isLockAlert) {
+        Vibration.vibrate([0, 400, 150, 400, 150, 600]);
+        const lockSirenJs = `
+          (function() {
+            try {
+              var ctx = new (window.AudioContext || window.webkitAudioContext)();
+              var now = ctx.currentTime;
+              for (var i = 0; i < 3; i++) {
+                var osc = ctx.createOscillator();
+                var g = ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(950, now + i * 0.2);
+                osc.frequency.exponentialRampToValueAtTime(450, now + i * 0.2 + 0.18);
+                g.gain.setValueAtTime(0.4, now + i * 0.2);
+                g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.2 + 0.18);
+                osc.connect(g);
+                g.connect(ctx.destination);
+                osc.start(now + i * 0.2);
+                osc.stop(now + i * 0.2 + 0.18);
+              }
+            } catch(e) {}
+          })();
+          true;
+        `;
+        webViewRef.current?.injectJavaScript(lockSirenJs);
+      } else {
+        Vibration.vibrate([0, 200, 80, 200]);
+        const beepJs = `
+          (function() {
+            try {
+              var ctx = new (window.AudioContext || window.webkitAudioContext)();
+              var now = ctx.currentTime;
+              var osc = ctx.createOscillator();
+              var g = ctx.createGain();
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(880, now);
+              osc.frequency.exponentialRampToValueAtTime(660, now + 0.25);
+              g.gain.setValueAtTime(0.4, now);
+              g.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+              osc.connect(g);
+              g.connect(ctx.destination);
+              osc.start(now);
+              osc.stop(now + 0.25);
+            } catch(e) {}
+          })();
+          true;
+        `;
+        webViewRef.current?.injectJavaScript(beepJs);
+      }
+    } catch (e) {
+      console.warn('Audio alert error:', e);
+    }
+  };
+
   // Handler saat terjadi pelanggaran
   const handleViolationTriggered = (type, desc) => {
     setViolationCount((prev) => {
       const nextCount = prev + 1;
       if (nextCount >= maxViolations) {
         setIsLocked(true);
+        playDeviceAlertSound(true); // Sirene terkunci
+      } else {
+        playDeviceAlertSound(false); // Bip peringatan
       }
       return nextCount;
     });
