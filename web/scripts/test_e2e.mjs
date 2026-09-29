@@ -254,9 +254,31 @@ async function runTests() {
     assert(checkReset.status === 'active', 'Student successfully reset to active');
 
     // ----------------------------------------------------
-    // STEP 9: Clean Up Test Session
+    // STEP 9: Exam Timer Sync & Auto-Lock on Expiration
     // ----------------------------------------------------
-    console.log('\n--- Step 9: Cleanup ---');
+    console.log('\n--- Step 9: Exam Timer Sync & Auto-Lock on Expiration ---');
+    const timerCheck = await fetch(`${BASE_URL}/api/ujian/${studentSessionId}`).then(r => r.json());
+    assert(timerCheck.durationMinutes === 60, 'Duration is 60 minutes');
+    assert(timerCheck.serverTime, 'Server timestamp provided for clock drift compensation');
+    assert(timerCheck.startTime, 'Start time synchronized with session');
+
+    // Simulate time expiration submission from student screen
+    const expireRes = await fetch(`${BASE_URL}/api/ujian/${studentSessionId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason: 'time_expired' }),
+    });
+    const expireData = await expireRes.json();
+    assert(expireRes.status === 200, 'POST /api/ujian/[sessionId] time expiration returns 200');
+    assert(expireData.status === 'completed', 'Student session status auto-locked as completed');
+
+    const checkCompleted = await fetch(`${BASE_URL}/api/ujian/${studentSessionId}`).then(r => r.json());
+    assert(checkCompleted.status === 'completed', 'Verified student status in DB is completed');
+
+    // ----------------------------------------------------
+    // STEP 10: Clean Up Test Session
+    // ----------------------------------------------------
+    console.log('\n--- Step 10: Cleanup ---');
     await adminClient.from('exam_sessions').delete().eq('id', examSessionId);
     console.log('  ℹ️ Test session deleted.');
 

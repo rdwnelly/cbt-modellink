@@ -85,6 +85,14 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
   const [unlockLoading, setUnlockLoading] = useState(false);
   const [unlockError, setUnlockError] = useState('');
 
+  // Synchronized countdown timer
+  const [remainingSeconds, setRemainingSeconds] = useState(() => {
+    const duration = sessionData?.durationMinutes || 60;
+    const start = new Date(sessionData?.startTime || Date.now()).getTime();
+    const end = start + duration * 60 * 1000;
+    return Math.max(0, Math.floor((end - Date.now()) / 1000));
+  });
+
   const webViewRef = useRef(null);
   const overlayTimer = useRef(null);
 
@@ -218,6 +226,32 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
     }
   };
 
+  // Countdown timer effect
+  useEffect(() => {
+    if (isLocked) return;
+
+    const timer = setInterval(() => {
+      setRemainingSeconds((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          playDeviceAlertSound(true);
+          handleCompleteExam();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [isLocked]);
+
+  const formatTimer = (secs) => {
+    if (!secs && secs !== 0) return '--:--';
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
+
   // Validasi token buka kunci saat sesi terkunci
   const handleUnlockExam = async () => {
     if (!unlockCode.trim()) return;
@@ -286,6 +320,21 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
           <View style={styles.metaRow}>
             <View style={styles.kioskBadge}>
               <Text style={styles.kioskBadgeText}>🔒 KIOSK AKTIF</Text>
+            </View>
+            <View
+              style={[
+                styles.timerBadge,
+                remainingSeconds <= 300 && styles.timerBadgeAlert,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.timerBadgeText,
+                  remainingSeconds <= 300 && styles.timerBadgeTextAlert,
+                ]}
+              >
+                {remainingSeconds <= 300 ? '🚨' : '⏱️'} {formatTimer(remainingSeconds)}
+              </Text>
             </View>
             <View
               style={[
@@ -440,6 +489,27 @@ const styles = StyleSheet.create({
   kioskBadgeText: {
     color: '#ffffff',
     fontSize: 10,
+    fontWeight: '800',
+  },
+  timerBadge: {
+    backgroundColor: '#0f172a',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  timerBadgeAlert: {
+    backgroundColor: '#fee2e2',
+    borderColor: '#fca5a5',
+  },
+  timerBadgeText: {
+    color: '#f8fafc',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  timerBadgeTextAlert: {
+    color: '#dc2626',
     fontWeight: '800',
   },
   violationBadge: {

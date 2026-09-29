@@ -4,7 +4,14 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { VIOLATION_LABELS } from '@/lib/constants';
-import { initAudio, playViolationBeep, playLockedAlarm, playUnlockSuccessSound } from '@/lib/audio';
+import {
+  initAudio,
+  playViolationBeep,
+  playLockedAlarm,
+  playUnlockSuccessSound,
+  playTimeWarningSound,
+  playTimeExpiredSound,
+} from '@/lib/audio';
 import styles from './page.module.css';
 
 export default function UjianPage() {
@@ -23,6 +30,8 @@ export default function UjianPage() {
   const [submittingToken, setSubmittingToken] = useState(false);
   const [tokenError, setTokenError] = useState('');
   const [tokenSuccess, setTokenSuccess] = useState('');
+  const [remainingSeconds, setRemainingSeconds] = useState(null);
+  const hasWarned5MinRef = useRef(false);
 
   const iframeRef = useRef(null);
   const containerRef = useRef(null);
@@ -247,6 +256,20 @@ export default function UjianPage() {
       }
       setViolationCount(data.violationCount || 0);
 
+      // Sinkronkan timer ujian dari data server
+      if (data.durationMinutes) {
+        const start = new Date(data.startTime || data.joinedAt || Date.now()).getTime();
+        const end = start + data.durationMinutes * 60 * 1000;
+        const serverNow = data.serverTime ? new Date(data.serverTime).getTime() : Date.now();
+        const left = Math.max(0, Math.floor((end - serverNow) / 1000));
+        setRemainingSeconds(left);
+
+        if (left <= 0 && data.status !== 'completed') {
+          handleTimeExpired();
+          return;
+        }
+      }
+
       // Sinkronkan status
       if (data.status === 'locked') {
         setStatus('locked');
@@ -297,6 +320,18 @@ export default function UjianPage() {
         if (typeof data.violationCount === 'number') {
           setViolationCount(data.violationCount);
         }
+
+        // Sinkronisasi timer cadangan dari polling
+        if (data.durationMinutes && data.startTime) {
+          const start = new Date(data.startTime).getTime();
+          const end = start + data.durationMinutes * 60 * 1000;
+          const serverNow = data.serverTime ? new Date(data.serverTime).getTime() : Date.now();
+          const left = Math.max(0, Math.floor((end - serverNow) / 1000));
+          setRemainingSeconds(left);
+          if (left <= 0 && status !== 'completed') {
+            handleTimeExpired();
+          }
+        }
       } catch (err) {
         // Fallback polling error silently ignored
       }
@@ -304,6 +339,67 @@ export default function UjianPage() {
 
     return () => clearInterval(intervalId);
   }, [sessionId, status]);
+
+  // ⏱️ Live Countdown Timer (1 detik)
+  useEffect(() => {
+    if (status !== 'active' || remainingSeconds === null) return;
+
+    if (remainingSeconds <= 0) {
+      handleTimeExpired();
+      return;
+    }
+
+    const timerInterval = setInterval(() => {
+      setRemainingSeconds((prev) => {
+        if (prev === null) return null;
+        const next = prev - 1;
+
+        // Peringatan sisa 5 menit (300 detik)
+        if (next === 300 && !hasWarned5MinRef.current) {
+          hasWarned5MinRef.current = true;
+          playTimeWarningSound();
+          showWarning('other', 'Perhatian: Waktu ujian tersisa 5 menit lagi!');
+        }
+
+        // Waktu habis -> Auto-lock / selesaikan ujian
+        if (next <= 0) {
+          clearInterval(timerInterval);
+          handleTimeExpired();
+          return 0;
+        }
+
+        return next;
+      });
+    }, 1000);
+
+    return () => clearInterval(timerInterval);
+  }, [status, remainingSeconds]);
+
+  const handleTimeExpired = async () => {
+    playTimeExpiredSound();
+    setStatus('completed');
+    try {
+      await fetch(`/api/ujian/${sessionId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: 'time_expired' }),
+      });
+    } catch (e) {
+      console.warn('Gagal melaporkan waktu habis:', e);
+    }
+  };
+
+  const formatTimer = (seconds) => {
+    if (seconds === null || seconds === undefined) return '--:--';
+    const hrs = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    if (hrs > 0) {
+      return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+    }
+    return `${pad(mins)}:${pad(secs)}`;
+  };
 
   // Efek suara sirine jika status berubah menjadi locked
   useEffect(() => {
@@ -523,9 +619,50 @@ export default function UjianPage() {
   if (status === 'completed') {
     return (
       <div className={styles.completedScreen}>
-        <div className={styles.completedIcon}>✅</div>
-        <h2>Ujian Selesai!</h2>
-        <p>Terima kasih telah menyelesaikan ujian. Jawaban Anda telah tersimpan di Google Form.</p>
+        <div className={styles.completedIcon}>🏁</div>
+        <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginBottom: '8px' }}>
+          Ujian Telah Selesai
+        </h2>
+        <p style={{ color: '#475569', fontSize: '0.95rem', maxWidth: '440px', lineHeight: 1.5, marginBottom: '20px' }}>
+          Waktu ujian telah berakhir atau lembar jawaban Anda telah tersimpan secara resmi.
+        </p>
+
+        <div style={{
+          background: '#f8fafc',
+          border: '1px solid #e2e8f0',
+          borderRadius: '16px',
+          padding: '20px',
+          width: '100%',
+          maxWidth: '420px',
+          textAlign: 'left',
+          marginBottom: '24px',
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+            <span style={{ color: '#64748b', fontSize: '0.85rem' }}>Peserta:</span>
+            <span style={{ fontWeight: 700, color: '#0f172a' }}>{sessionData?.studentName || '-'}</span>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+            <span style={{ color: '#64748b', fontSize: '0.85rem' }}>Kelas:</span>
+            <span style={{ fontWeight: 600, color: '#0f172a' }}>{sessionData?.studentClass || '-'}</span>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+            <span style={{ color: '#64748b', fontSize: '0.85rem' }}>Ujian:</span>
+            <span style={{ fontWeight: 600, color: '#0284c7' }}>{sessionData?.examTitle || '-'}</span>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span style={{ color: '#64748b', fontSize: '0.85rem' }}>Catatan Pelanggaran:</span>
+            <span style={{
+              fontWeight: 700,
+              color: violationCount > 0 ? '#ef4444' : '#10b981',
+            }}>
+              {violationCount === 0 ? '0 (Jujur & Tertib ✨)' : `${violationCount} kali`}
+            </span>
+          </div>
+        </div>
+
+        <a href="/masuk-ujian" className="btn btn--primary" style={{ minWidth: '200px', textAlign: 'center' }}>
+          Kembali ke Beranda
+        </a>
       </div>
     );
   }
@@ -554,9 +691,24 @@ export default function UjianPage() {
             🔒 {sessionData?.examTitle || 'Ujian CBT E School'}
           </span>
           <div className={styles.examMeta}>
+            {/* Countdown Timer Badge */}
+            {remainingSeconds !== null && (
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition-all ${
+                remainingSeconds <= 300
+                  ? 'bg-rose-50 text-rose-700 border-rose-300 animate-pulse'
+                  : remainingSeconds <= 600
+                  ? 'bg-amber-50 text-amber-800 border-amber-300'
+                  : 'bg-sky-50 text-sky-800 border-sky-200'
+              }`}>
+                <span>{remainingSeconds <= 300 ? '🚨' : '⏱️'}</span>
+                <span>Sisa: {formatTimer(remainingSeconds)}</span>
+              </span>
+            )}
+
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-              🔊 Audio Alert Aktif
+              🔊 Audio Alert
             </span>
+
             {!isOnline && (
               <span className={styles.offlineBadge}>
                 📡 Offline

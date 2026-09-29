@@ -23,6 +23,7 @@ export default function DashboardPage() {
   const [filterStatus, setFilterStatus] = useState('all');
   const [showTokenModal, setShowTokenModal] = useState(false);
   const [showResetModal, setShowResetModal] = useState(false);
+  const [sessionRemainingSeconds, setSessionRemainingSeconds] = useState(null);
 
   const supabase = createClient();
 
@@ -196,6 +197,59 @@ export default function DashboardPage() {
     }
   };
 
+  // ⏱️ Live session countdown for teacher
+  useEffect(() => {
+    if (!activeSession || activeSession.status !== 'active') {
+      setSessionRemainingSeconds(null);
+      return;
+    }
+
+    const calcTime = () => {
+      const start = new Date(activeSession.start_time || activeSession.created_at).getTime();
+      const end = start + (activeSession.duration_minutes || 60) * 60 * 1000;
+      const left = Math.max(0, Math.floor((end - Date.now()) / 1000));
+      setSessionRemainingSeconds(left);
+    };
+
+    calcTime();
+    const interval = setInterval(calcTime, 1000);
+    return () => clearInterval(interval);
+  }, [activeSession?.id, activeSession?.status, activeSession?.start_time, activeSession?.duration_minutes]);
+
+  // Tambah durasi ujian secara cepat (+5 / +10 menit)
+  const handleExtendDuration = async (extraMinutes) => {
+    if (!activeSession) return;
+    const currentDuration = activeSession.duration_minutes || 60;
+    const newDuration = currentDuration + extraMinutes;
+
+    try {
+      const res = await fetch(`/api/sesi/${activeSession.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ durationMinutes: newDuration }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setActiveSession(data.session);
+        addToast('success', 'Waktu Ditambahkan', `Durasi diperpanjang +${extraMinutes} menit (Total: ${newDuration} menit).`);
+      } else {
+        addToast('warning', 'Gagal', data.error || 'Gagal memperpanjang waktu.');
+      }
+    } catch (e) {
+      addToast('warning', 'Error', 'Gagal memperpanjang waktu ujian.');
+    }
+  };
+
+  const formatTimer = (seconds) => {
+    if (seconds === null || seconds === undefined) return '--:--';
+    const hrs = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    if (hrs > 0) return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+    return `${pad(mins)}:${pad(secs)}`;
+  };
+
   const handleGenerateToken = async (type) => {
     if (!activeSession) return;
 
@@ -302,6 +356,38 @@ export default function DashboardPage() {
           )}
         </div>
         <div className={styles.headerActions}>
+          {activeSession?.status === 'active' && sessionRemainingSeconds !== null && (
+            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl shadow-xs">
+              <span className={`text-xs font-bold font-mono ${
+                sessionRemainingSeconds <= 300
+                  ? 'text-rose-600 animate-pulse'
+                  : sessionRemainingSeconds <= 600
+                  ? 'text-amber-600'
+                  : 'text-slate-700'
+              }`}>
+                ⏱️ {formatTimer(sessionRemainingSeconds)}
+              </span>
+              <div className="flex items-center gap-1 border-l border-slate-200 pl-2">
+                <button
+                  type="button"
+                  onClick={() => handleExtendDuration(5)}
+                  className="px-2 py-0.5 rounded text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-sky-600 transition-colors cursor-pointer"
+                  title="Tambah 5 Menit"
+                >
+                  +5m
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExtendDuration(10)}
+                  className="px-2 py-0.5 rounded text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-sky-600 transition-colors cursor-pointer"
+                  title="Tambah 10 Menit"
+                >
+                  +10m
+                </button>
+              </div>
+            </div>
+          )}
+
           {activeSession?.status === 'draft' && (
             <button className="btn btn--accent" onClick={() => handleSessionAction('active')}>
               ▶️ Mulai Ujian

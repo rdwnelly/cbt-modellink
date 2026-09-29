@@ -158,3 +158,76 @@ export function playUnlockSuccessSound() {
     console.warn('Gagal memutar chime sukses:', err);
   }
 }
+
+/**
+ * 4. Peringatan Waktu Menipis (Time Warning - 5 Menit Terakhir)
+ */
+export function playTimeWarningSound() {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      navigator.vibrate([150, 80, 150]);
+    }
+
+    const now = ctx.currentTime;
+    const notes = [783.99, 1046.5]; // G5 -> C6
+
+    notes.forEach((freq, index) => {
+      const startTime = now + index * 0.15;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, startTime);
+      gain.gain.setValueAtTime(0.2, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.25);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(startTime);
+      osc.stop(startTime + 0.25);
+    });
+  } catch (err) {
+    console.warn('Gagal memutar time warning:', err);
+  }
+}
+
+/**
+ * 5. Waktu Ujian Habis (Time Expired / Exam Finished)
+ */
+export function playTimeExpiredSound() {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      navigator.vibrate([400, 150, 400, 150, 600]);
+    }
+
+    const now = ctx.currentTime;
+    const notes = [587.33, 440.0, 329.63]; // D5 -> A4 -> E4 (descending completion)
+
+    notes.forEach((freq, index) => {
+      const startTime = now + index * 0.25;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, startTime);
+      gain.gain.setValueAtTime(0.35, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.35);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(startTime);
+      osc.stop(startTime + 0.35);
+    });
+  } catch (err) {
+    console.warn('Gagal memutar time expired:', err);
+  }
+}
+

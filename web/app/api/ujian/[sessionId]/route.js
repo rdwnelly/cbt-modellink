@@ -23,6 +23,8 @@ export async function GET(request, { params }) {
         status,
         violation_count,
         device_type,
+        joined_at,
+        created_at,
         exam_session_id,
         exam_sessions (
           id,
@@ -31,7 +33,8 @@ export async function GET(request, { params }) {
           security_policy,
           duration_minutes,
           status,
-          start_time
+          start_time,
+          created_at
         )
       `)
       .eq('id', sessionId)
@@ -60,10 +63,53 @@ export async function GET(request, { params }) {
       securityPolicy: examSession?.security_policy || { max_violations: 5, allow_copy_paste: false },
       durationMinutes: examSession?.duration_minutes || 60,
       examStatus: examSession?.status || 'active',
-      startTime: examSession?.start_time,
+      startTime: examSession?.start_time || studentSession.joined_at || studentSession.created_at || new Date().toISOString(),
+      joinedAt: studentSession.joined_at || studentSession.created_at || new Date().toISOString(),
+      serverTime: new Date().toISOString(),
     });
   } catch (err) {
     console.error('Get student exam session error:', err);
     return NextResponse.json({ error: 'Terjadi kesalahan server.' }, { status: 500 });
   }
 }
+
+// POST: Selesaikan sesi ujian (auto-lock saat waktu habis atau siswa selesai)
+export async function POST(request, { params }) {
+  try {
+    const { sessionId } = await params;
+    const body = await request.json().catch(() => ({}));
+    const reason = body.reason || 'time_expired';
+
+    if (!sessionId) {
+      return NextResponse.json({ error: 'ID sesi tidak valid.' }, { status: 400 });
+    }
+
+    const supabase = createAdminClient();
+
+    const { data: updated, error } = await supabase
+      .from('student_sessions')
+      .update({
+        status: 'completed',
+        completed_at: new Date().toISOString(),
+      })
+      .eq('id', sessionId)
+      .select()
+      .single();
+
+    if (error) {
+      console.error('Complete session error:', error);
+      return NextResponse.json({ error: 'Gagal menyelesaikan sesi.' }, { status: 500 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      status: 'completed',
+      message: reason === 'time_expired' ? 'Waktu ujian telah berakhir.' : 'Ujian telah diselesaikan.',
+      session: updated,
+    });
+  } catch (err) {
+    console.error('Post complete session error:', err);
+    return NextResponse.json({ error: 'Terjadi kesalahan server.' }, { status: 500 });
+  }
+}
+
