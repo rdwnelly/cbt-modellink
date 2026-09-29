@@ -5,6 +5,33 @@
 /* Google Fonts */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
+/* Tailwind CSS v4 */
+@import "tailwindcss";
+
+@theme {
+  --color-primary-50: #e8f4fd;
+  --color-primary-100: #b8dff8;
+  --color-primary-200: #88caf3;
+  --color-primary-300: #58b5ee;
+  --color-primary-400: #2ea0e9;
+  --color-primary-500: #1a7fd4;
+  --color-primary-600: #1565a8;
+  --color-primary-700: #104b7c;
+  --color-primary-800: #0b3250;
+  --color-primary-900: #061924;
+
+  --color-accent-50: #e6fbf7;
+  --color-accent-100: #b3f3e6;
+  --color-accent-200: #80ebd5;
+  --color-accent-300: #4de3c4;
+  --color-accent-400: #26dbb5;
+  --color-accent-500: #14c4a0;
+  --color-accent-600: #0f9a7d;
+  --color-accent-700: #0a705a;
+  --color-accent-800: #064638;
+  --color-accent-900: #031c16;
+}
+
 /* =============================================
    CSS Custom Properties (Design Tokens)
    ============================================= */
