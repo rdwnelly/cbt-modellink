@@ -23,6 +23,22 @@ function MasukUjianContent() {
   const [showScannerModal, setShowScannerModal] = useState(false);
   const [fromQR, setFromQR] = useState(false);
 
+  // Daftar kelas resmi dari Manajemen Kelas / Rombel Terdaftar
+  const [classesList, setClassesList] = useState([]);
+  const [isManualClass, setIsManualClass] = useState(false);
+
+  // Pre-load daftar kelas resmi dari server saat halaman dimuat
+  useEffect(() => {
+    fetch('/api/kelas')
+      .then(res => res.json())
+      .then(data => {
+        if (data?.classes && Array.isArray(data.classes) && data.classes.length > 0) {
+          setClassesList(data.classes);
+        }
+      })
+      .catch(err => console.warn('Could not pre-fetch classes:', err));
+  }, []);
+
   // Helper untuk verifikasi kode ujian dan otomatis lanjut ke langkah 2
   const verifyExamCode = async (codeToVerify, isFromQr = false) => {
     const cleanCode = (codeToVerify || '').toUpperCase().trim();
@@ -47,6 +63,9 @@ function MasukUjianContent() {
 
       setKodeUjian(cleanCode);
       setExamInfo(data);
+      if (data.classes && Array.isArray(data.classes) && data.classes.length > 0) {
+        setClassesList(data.classes);
+      }
       if (isFromQr) setFromQR(true);
       setStep(2);
     } catch (err) {
@@ -284,16 +303,75 @@ function MasukUjianContent() {
               </div>
 
               <div className="form-group">
-                <label className="form-label" htmlFor="kelas">Kelas</label>
-                <input
-                  id="kelas"
-                  type="text"
-                  className="form-input"
-                  placeholder="Contoh: XII IPA 1"
-                  value={kelas}
-                  onChange={(e) => setKelas(e.target.value)}
-                  required
-                />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <label className="form-label" htmlFor="kelas" style={{ margin: 0 }}>
+                    Kelas / Rombel Terdaftar <span style={{ color: 'var(--danger-500)' }}>*</span>
+                  </label>
+                  {classesList.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsManualClass(!isManualClass);
+                        if (!isManualClass) setKelas('');
+                      }}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'var(--primary-600)',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        padding: 0
+                      }}
+                    >
+                      {isManualClass ? '← Pilih dari Dropdown' : 'Ketik Manual?'}
+                    </button>
+                  )}
+                </div>
+
+                {!isManualClass && classesList.length > 0 ? (
+                  <div style={{ position: 'relative' }}>
+                    <select
+                      id="kelas"
+                      className="form-select"
+                      value={kelas}
+                      onChange={(e) => {
+                        if (e.target.value === '__manual__') {
+                          setIsManualClass(true);
+                          setKelas('');
+                        } else {
+                          setKelas(e.target.value);
+                        }
+                      }}
+                      required
+                      style={{ width: '100%', appearance: 'auto', cursor: 'pointer', fontWeight: 600 }}
+                    >
+                      <option value="">-- Pilih Kelas / Rombel Terdaftar --</option>
+                      {classesList.map((cls) => (
+                        <option key={cls.id || cls.name} value={cls.name}>
+                          {cls.name} {cls.grade ? `(Kelas ${cls.grade})` : ''} {cls.academic_year ? `• ${cls.academic_year}` : ''}
+                        </option>
+                      ))}
+                      <option value="__manual__">➕ Kelas saya tidak tercantum (Ketik manual)</option>
+                    </select>
+                  </div>
+                ) : (
+                  <input
+                    id="kelas"
+                    type="text"
+                    className="form-input"
+                    placeholder="Contoh: XII IPA 1"
+                    value={kelas}
+                    onChange={(e) => setKelas(e.target.value)}
+                    required
+                  />
+                )}
+
+                <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)', marginTop: 4, display: 'block' }}>
+                  {!isManualClass && classesList.length > 0
+                    ? 'Pilih rombel resmi yang telah didaftarkan pihak sekolah di Manajemen Kelas.'
+                    : 'Ketik nama rombel Anda secara lengkap.'}
+                </span>
               </div>
 
               <div className="form-group">

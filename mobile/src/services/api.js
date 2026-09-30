@@ -40,6 +40,21 @@ class ApiService {
     return data;
   }
 
+  // 1b. Ambil daftar kelas terdaftar
+  async getClasses(examCode) {
+    try {
+      const base = await this.getBaseUrl();
+      const url = examCode
+        ? `${base}/api/kelas?examCode=${encodeURIComponent(examCode.trim())}`
+        : `${base}/api/kelas`;
+      const res = await fetch(url);
+      const data = await res.json();
+      return data.classes || [];
+    } catch (e) {
+      return [];
+    }
+  }
+
   // 2. Masuk ujian siswa
   async joinExam({ examCode, name, studentClass, nis }) {
     const base = await this.getBaseUrl();

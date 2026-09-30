@@ -29,6 +29,11 @@ export default function LoginScreen({ onExamJoined }) {
   const [showServerModal, setShowServerModal] = useState(false);
   const [customUrl, setCustomUrl] = useState('');
 
+  // Daftar kelas resmi
+  const [classesList, setClassesList] = useState([]);
+  const [showClassModal, setShowClassModal] = useState(false);
+  const [isManualClass, setIsManualClass] = useState(false);
+
   useEffect(() => {
     loadSettings();
   }, []);
@@ -37,6 +42,14 @@ export default function LoginScreen({ onExamJoined }) {
     const url = await api.getBaseUrl();
     setServerUrl(url);
     setCustomUrl(url);
+    try {
+      const cls = await api.getClasses();
+      if (cls && Array.isArray(cls)) {
+        setClassesList(cls);
+      }
+    } catch (e) {
+      console.warn('Could not load classes in mobile:', e);
+    }
   };
 
   const handleSaveServerUrl = async () => {
@@ -159,14 +172,35 @@ export default function LoginScreen({ onExamJoined }) {
 
           {/* Kelas */}
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>KELAS *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Contoh: XII IPA 1"
-              placeholderTextColor="#94a3b8"
-              value={studentClass}
-              onChangeText={setStudentClass}
-            />
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <Text style={styles.label}>KELAS / ROMBEL *</Text>
+              {classesList.length > 0 && (
+                <TouchableOpacity onPress={() => setIsManualClass(!isManualClass)}>
+                  <Text style={{ fontSize: 11, color: '#38bdf8', fontWeight: 'bold' }}>
+                    {isManualClass ? '← Pilih dari Daftar' : 'Ketik Manual?'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {!isManualClass && classesList.length > 0 ? (
+              <TouchableOpacity
+                style={[styles.input, { justifyContent: 'center' }]}
+                onPress={() => setShowClassModal(true)}
+              >
+                <Text style={{ color: studentClass ? '#ffffff' : '#94a3b8', fontSize: 14, fontWeight: studentClass ? '600' : '400' }}>
+                  {studentClass || '-- Pilih Kelas / Rombel Terdaftar --'}
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <TextInput
+                style={styles.input}
+                placeholder="Contoh: XII IPA 1"
+                placeholderTextColor="#94a3b8"
+                value={studentClass}
+                onChangeText={setStudentClass}
+              />
+            )}
           </View>
 
           {/* NIS */}
@@ -248,6 +282,85 @@ export default function LoginScreen({ onExamJoined }) {
                 <Text style={styles.modalSaveText}>Simpan</Text>
               </TouchableOpacity>
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Class Selection Modal */}
+      <Modal
+        visible={showClassModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowClassModal(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { maxHeight: '75%' }]}>
+            <Text style={styles.modalTitle}>Pilih Kelas / Rombel</Text>
+            <Text style={styles.modalDesc}>
+              Pilih rombel resmi yang telah didaftarkan pihak sekolah.
+            </Text>
+
+            <ScrollView style={{ marginVertical: 12 }}>
+              {classesList.map((cls) => (
+                <TouchableOpacity
+                  key={cls.id || cls.name}
+                  style={{
+                    paddingVertical: 12,
+                    paddingHorizontal: 16,
+                    borderRadius: 10,
+                    backgroundColor: studentClass === cls.name ? 'rgba(14, 165, 233, 0.2)' : 'rgba(255, 255, 255, 0.05)',
+                    marginBottom: 8,
+                    borderWidth: 1,
+                    borderColor: studentClass === cls.name ? '#0284c7' : 'rgba(255, 255, 255, 0.1)',
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                  onPress={() => {
+                    setStudentClass(cls.name);
+                    setShowClassModal(false);
+                  }}
+                >
+                  <Text style={{ color: '#ffffff', fontSize: 15, fontWeight: '700' }}>
+                    {cls.name}
+                  </Text>
+                  {cls.grade && (
+                    <Text style={{ color: '#94a3b8', fontSize: 12 }}>
+                      Kelas {cls.grade}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              ))}
+
+              <TouchableOpacity
+                style={{
+                  paddingVertical: 12,
+                  paddingHorizontal: 16,
+                  borderRadius: 10,
+                  backgroundColor: 'transparent',
+                  marginBottom: 8,
+                  borderWidth: 1,
+                  borderColor: 'rgba(255, 255, 255, 0.15)',
+                  borderStyle: 'dashed',
+                  alignItems: 'center',
+                }}
+                onPress={() => {
+                  setIsManualClass(true);
+                  setShowClassModal(false);
+                }}
+              >
+                <Text style={{ color: '#38bdf8', fontSize: 13, fontWeight: '600' }}>
+                  ➕ Ketik Nama Kelas Manual...
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
+
+            <TouchableOpacity
+              style={[styles.modalBtn, styles.modalCancelBtn, { width: '100%' }]}
+              onPress={() => setShowClassModal(false)}
+            >
+              <Text style={styles.modalCancelText}>Tutup</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
