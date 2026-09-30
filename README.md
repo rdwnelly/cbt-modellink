@@ -75,6 +75,11 @@ Buka browser di: `http://localhost:3000`
 - **Live Dashboard**: `http://localhost:3000/guru/dashboard`
 - **Pengaturan Sistem & Sekolah**: `http://localhost:3000/admin/pengaturan`
 
+**Akun Administrator Resmi:**
+- **Email**: `superadmin@gmail.com`
+- **Kata Sandi**: `superadmin123`
+- *Catatan: Akun demo bawaan (guru & siswa) telah dibersihkan.*
+
 ### 3. Mobile Android App (React Native / Expo)
 ```bash
 cd mobile

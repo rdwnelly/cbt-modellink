@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import { GraduationCap, ShieldCheck, Users } from 'lucide-react';
+import { Users } from 'lucide-react';
 import styles from './page.module.css';
 
 export default function LoginPage() {
@@ -171,28 +171,6 @@ export default function LoginPage() {
               Masuk dengan Google
             </button>
 
-            {/* Quick-fill Demo Accounts with Tailwind CSS */}
-            <div className="mt-5 p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl text-left">
-              <p className="text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">Akun Demo (Klik untuk Isi Langsung):</p>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => { setEmail('guru@demo.sch.id'); setPassword('guru123456'); }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 transition-colors cursor-pointer"
-                >
-                  <GraduationCap className="w-3.5 h-3.5" />
-                  <span>Guru Demo</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setEmail('admin@demo.sch.id'); setPassword('admin123456'); }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-colors cursor-pointer"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Admin Demo</span>
-                </button>
-              </div>
-            </div>
           </form>
 
           <div className={styles.authFooter}>
