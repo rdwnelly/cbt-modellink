@@ -217,6 +217,12 @@ export default function SesiPage() {
                     <span className={styles.sessionLabel}>Peserta</span>
                     <span>{session.student_sessions?.[0]?.count || 0} siswa</span>
                   </div>
+                  <div className={styles.sessionDetail}>
+                    <span className={styles.sessionLabel}>Guru Pembuat</span>
+                    <span style={{ fontWeight: 600, color: 'var(--primary-700)' }}>
+                      {session.teacher?.full_name || 'Admin / Guru'}
+                    </span>
+                  </div>
                   {session.start_time && (
                     <div className={styles.sessionDetail}>
                       <span className={styles.sessionLabel}>Dimulai</span>

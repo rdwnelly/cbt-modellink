@@ -1,28 +1,53 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 
-// GET: Detail sesi ujian
+async function getAuthUser(request) {
+  const admin = createAdminClient();
+  const authHeader = request.headers.get('Authorization');
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.replace('Bearer ', '').trim();
+    const { data: userData } = await admin.auth.getUser(token);
+    if (userData?.user) return userData.user;
+  }
+
+  const supabase = await createClient();
+  const { data: userData } = await supabase.auth.getUser();
+  return userData?.user || null;
+}
+
+// GET: Detail sesi ujian untuk guru / admin di sekolah yang sama
 export async function GET(request, { params }) {
   try {
     const { id } = await params;
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getAuthUser(request);
 
     if (!user) {
       return NextResponse.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
     }
 
-    const { data: session, error } = await supabase
+    const admin = createAdminClient();
+    const { data: profile } = await admin
+      .from('profiles')
+      .select('school_id, role')
+      .eq('id', user.id)
+      .single();
+
+    const schoolId = profile?.school_id || 'a0000000-0000-0000-0000-000000000001';
+
+    const { data: session, error } = await admin
       .from('exam_sessions')
       .select(`
         *,
+        teacher:profiles(full_name, email),
         student_sessions (
           id, student_name, student_class, student_nis,
-          device_type, status, violation_count,
+          device_type, device_info, status, violation_count,
           joined_at, completed_at, last_seen_at
         )
       `)
       .eq('id', id)
+      .eq('school_id', schoolId)
       .single();
 
     if (error || !session) {
@@ -36,16 +61,24 @@ export async function GET(request, { params }) {
   }
 }
 
-// PUT: Update sesi ujian (termasuk start/pause/end)
+// PUT: Update sesi ujian (termasuk start/pause/end) oleh guru / admin di sekolah yang sama
 export async function PUT(request, { params }) {
   try {
     const { id } = await params;
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getAuthUser(request);
 
     if (!user) {
       return NextResponse.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
     }
+
+    const admin = createAdminClient();
+    const { data: profile } = await admin
+      .from('profiles')
+      .select('school_id, role')
+      .eq('id', user.id)
+      .single();
+
+    const schoolId = profile?.school_id || 'a0000000-0000-0000-0000-000000000001';
 
     const body = await request.json();
     const updateData = {};
@@ -59,10 +92,11 @@ export async function PUT(request, { params }) {
       };
 
       // Ambil status saat ini
-      const { data: current } = await supabase
+      const { data: current } = await admin
         .from('exam_sessions')
         .select('status')
         .eq('id', id)
+        .eq('school_id', schoolId)
         .single();
 
       if (!current) {
@@ -90,11 +124,11 @@ export async function PUT(request, { params }) {
     if (body.securityPolicy) updateData.security_policy = body.securityPolicy;
     if (body.classIds) updateData.class_ids = body.classIds;
 
-    const { data: session, error } = await supabase
+    const { data: session, error } = await admin
       .from('exam_sessions')
       .update(updateData)
       .eq('id', id)
-      .eq('teacher_id', user.id)
+      .eq('school_id', schoolId)
       .select()
       .single();
 
@@ -110,22 +144,30 @@ export async function PUT(request, { params }) {
   }
 }
 
-// DELETE: Hapus sesi ujian
+// DELETE: Hapus sesi ujian oleh guru / admin di sekolah yang sama
 export async function DELETE(request, { params }) {
   try {
     const { id } = await params;
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getAuthUser(request);
 
     if (!user) {
       return NextResponse.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
     }
 
-    const { error } = await supabase
+    const admin = createAdminClient();
+    const { data: profile } = await admin
+      .from('profiles')
+      .select('school_id, role')
+      .eq('id', user.id)
+      .single();
+
+    const schoolId = profile?.school_id || 'a0000000-0000-0000-0000-000000000001';
+
+    const { error } = await admin
       .from('exam_sessions')
       .delete()
       .eq('id', id)
-      .eq('teacher_id', user.id);
+      .eq('school_id', schoolId);
 
     if (error) {
       console.error('Delete session error:', error);

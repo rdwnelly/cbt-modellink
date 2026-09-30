@@ -3,23 +3,48 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { generateCode } from '@/lib/utils';
 
-// GET: Daftar sesi ujian untuk guru
-export async function GET() {
+// GET: Daftar sesi ujian untuk seluruh guru & admin di sekolah yang sama
+export async function GET(request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const admin = createAdminClient();
+    let user = null;
+
+    // Cek Authorization Bearer token (API / mobile / scripts)
+    const authHeader = request.headers.get('Authorization');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.replace('Bearer ', '').trim();
+      const { data: userData } = await admin.auth.getUser(token);
+      user = userData?.user;
+    }
+
+    if (!user) {
+      const supabase = await createClient();
+      const { data: userData } = await supabase.auth.getUser();
+      user = userData?.user;
+    }
 
     if (!user) {
       return NextResponse.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
     }
 
-    const { data: sessions, error } = await supabase
+    // Dapatkan school_id dari profil user
+    const { data: profile } = await admin
+      .from('profiles')
+      .select('school_id, role, full_name')
+      .eq('id', user.id)
+      .single();
+
+    const schoolId = profile?.school_id || 'a0000000-0000-0000-0000-000000000001';
+
+    // Samakan & sinkronkan semua sesi ujian di sekolah yang sama
+    const { data: sessions, error } = await admin
       .from('exam_sessions')
       .select(`
         *,
+        teacher:profiles(full_name, email),
         student_sessions(count)
       `)
-      .eq('teacher_id', user.id)
+      .eq('school_id', schoolId)
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -27,7 +52,7 @@ export async function GET() {
       return NextResponse.json({ error: 'Gagal mengambil data sesi.' }, { status: 500 });
     }
 
-    return NextResponse.json({ sessions });
+    return NextResponse.json({ sessions: sessions || [] });
   } catch (err) {
     console.error('Sessions error:', err);
     return NextResponse.json({ error: 'Terjadi kesalahan server.' }, { status: 500 });
@@ -37,8 +62,21 @@ export async function GET() {
 // POST: Buat sesi ujian baru
 export async function POST(request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const admin = createAdminClient();
+    let user = null;
+
+    const authHeader = request.headers.get('Authorization');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.replace('Bearer ', '').trim();
+      const { data: userData } = await admin.auth.getUser(token);
+      user = userData?.user;
+    }
+
+    if (!user) {
+      const supabase = await createClient();
+      const { data: userData } = await supabase.auth.getUser();
+      user = userData?.user;
+    }
 
     if (!user) {
       return NextResponse.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
@@ -72,7 +110,6 @@ export async function POST(request) {
     }
 
     // Generate kode ujian unik
-    const admin = createAdminClient();
     let examCode = generateCode(6);
 
     // Pastikan kode unik
@@ -87,7 +124,7 @@ export async function POST(request) {
     }
 
     // Buat sesi ujian
-    const { data: session, error } = await supabase
+    const { data: session, error } = await admin
       .from('exam_sessions')
       .insert({
         school_id: profile.school_id,

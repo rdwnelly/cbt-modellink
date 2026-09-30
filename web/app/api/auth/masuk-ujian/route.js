@@ -102,6 +102,68 @@ export async function POST(request) {
       );
     }
 
+    // 4b. Sinkronkan data siswa ke tabel master students (agar langsung tampil di Manajemen Pengguna & Manajemen Kelas)
+    try {
+      // Cari ID kelas yang cocok
+      let matchedClassId = null;
+      const { data: matchedClass } = await supabase
+        .from('classes')
+        .select('id')
+        .eq('school_id', examSession.school_id)
+        .ilike('name', studentClass)
+        .limit(1)
+        .maybeSingle();
+
+      if (matchedClass) {
+        matchedClassId = matchedClass.id;
+      }
+
+      // Cek apakah data siswa sudah ada berdasarkan NIS atau nama
+      let existingMasterStudent = null;
+      if (studentNis) {
+        const { data: foundByNis } = await supabase
+          .from('students')
+          .select('id')
+          .eq('school_id', examSession.school_id)
+          .eq('nis', studentNis)
+          .limit(1)
+          .maybeSingle();
+        existingMasterStudent = foundByNis;
+      }
+
+      if (!existingMasterStudent) {
+        const { data: foundByName } = await supabase
+          .from('students')
+          .select('id')
+          .eq('school_id', examSession.school_id)
+          .ilike('full_name', studentName)
+          .limit(1)
+          .maybeSingle();
+        existingMasterStudent = foundByName;
+      }
+
+      if (existingMasterStudent) {
+        if (matchedClassId) {
+          await supabase
+            .from('students')
+            .update({ class_id: matchedClassId, is_active: true })
+            .eq('id', existingMasterStudent.id);
+        }
+      } else {
+        await supabase
+          .from('students')
+          .insert({
+            school_id: examSession.school_id,
+            class_id: matchedClassId,
+            nis: studentNis,
+            full_name: studentName,
+            is_active: true,
+          });
+      }
+    } catch (syncErr) {
+      console.warn('Sync student master warning:', syncErr);
+    }
+
     // 5. Return session ID, examSessionId dan info untuk client
     return NextResponse.json({
       sessionId: studentSession.id,
