@@ -23,6 +23,7 @@ export async function GET(request, { params }) {
         status,
         violation_count,
         device_type,
+        device_info,
         joined_at,
         created_at,
         exam_session_id,
@@ -48,6 +49,9 @@ export async function GET(request, { params }) {
     }
 
     const examSession = studentSession.exam_sessions;
+    const baseDuration = examSession?.duration_minutes || 60;
+    const extraMinutes = parseInt(studentSession.device_info?.extra_time_minutes, 10) || 0;
+    const totalDurationMinutes = baseDuration + extraMinutes;
 
     return NextResponse.json({
       sessionId: studentSession.id,
@@ -61,7 +65,9 @@ export async function GET(request, { params }) {
       examTitle: examSession?.title || 'Ujian CBT E School',
       googleFormUrl: examSession?.google_form_url || '',
       securityPolicy: examSession?.security_policy || { max_violations: 5, allow_copy_paste: false },
-      durationMinutes: examSession?.duration_minutes || 60,
+      durationMinutes: totalDurationMinutes,
+      baseDurationMinutes: baseDuration,
+      extraTimeMinutes: extraMinutes,
       examStatus: examSession?.status || 'active',
       startTime: examSession?.start_time || studentSession.joined_at || studentSession.created_at || new Date().toISOString(),
       joinedAt: studentSession.joined_at || studentSession.created_at || new Date().toISOString(),

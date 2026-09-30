@@ -332,12 +332,24 @@ export default function UjianPage() {
           setViolationCount(data.violationCount);
         }
 
-        // Sinkronisasi timer cadangan dari polling
+        // Sinkronisasi timer cadangan dari polling & kompensasi waktu individual
         if (data.durationMinutes && data.startTime) {
           const start = new Date(data.startTime).getTime();
           const end = start + data.durationMinutes * 60 * 1000;
           const serverNow = data.serverTime ? new Date(data.serverTime).getTime() : Date.now();
           const left = Math.max(0, Math.floor((end - serverNow) / 1000));
+
+          // Deteksi apakah baru saja diberi tambahan waktu kompensasi
+          setSessionData(prev => {
+            const prevExtra = Number(prev?.extraTimeMinutes || 0);
+            const currentExtra = Number(data.extraTimeMinutes || 0);
+            if (currentExtra > prevExtra) {
+              const diff = currentExtra - prevExtra;
+              showWarning('other', `Guru telah memberikan tambahan waktu kompensasi +${diff} menit!`);
+            }
+            return { ...prev, ...data };
+          });
+
           setRemainingSeconds(left);
           if (left <= 0 && status !== 'completed') {
             handleTimeExpired();
@@ -731,6 +743,13 @@ export default function UjianPage() {
               }`}>
                 <span>{remainingSeconds <= 300 ? <AlertCircle className="w-3.5 h-3.5 text-rose-600" /> : <Clock className="w-3.5 h-3.5" />}</span>
                 <span>Sisa: {formatTimer(remainingSeconds)}</span>
+              </span>
+            )}
+
+            {/* Kompensasi Waktu Tambahan Badge */}
+            {Boolean(sessionData?.extraTimeMinutes > 0) && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-xs animate-fadeIn">
+                <span>+{sessionData.extraTimeMinutes}m Kompensasi</span>
               </span>
             )}
 

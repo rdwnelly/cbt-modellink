@@ -34,6 +34,8 @@ import {
   X,
   ArrowUpDown,
   Check,
+  PlusCircle,
+  Hourglass,
 } from 'lucide-react';
 import styles from './page.module.css';
 
@@ -55,6 +57,13 @@ export default function DashboardPage() {
   const [showResetModal, setShowResetModal] = useState(false);
   const [showQRModal, setShowQRModal] = useState(false);
   const [sessionRemainingSeconds, setSessionRemainingSeconds] = useState(null);
+
+  // Extra time compensation state
+  const [showExtraTimeModal, setShowExtraTimeModal] = useState(false);
+  const [extraTimeTargetStudent, setExtraTimeTargetStudent] = useState(null);
+  const [extraMinutesInput, setExtraMinutesInput] = useState(10);
+  const [extraTimeReason, setExtraTimeReason] = useState('Kompensasi kendala teknis / keterlambatan');
+  const [extraTimeLoading, setExtraTimeLoading] = useState(false);
 
   const supabase = createClient();
   const proctorAudioRef = useRef(proctorAudioEnabled);
@@ -94,6 +103,9 @@ export default function DashboardPage() {
             setStudents(prev =>
               prev.map(s => s.id === payload.new.id ? payload.new : s)
             );
+            if (selectedStudent?.id === payload.new.id) {
+              setSelectedStudent(payload.new);
+            }
             if (payload.new.status === 'locked') {
               addToast('violation', 'Siswa Terkunci', `${payload.new.student_name} telah dikunci otomatis`);
               if (proctorAudioRef.current) {
@@ -258,6 +270,58 @@ export default function DashboardPage() {
       addToast('warning', 'Error', 'Terjadi kesalahan jaringan.');
     } finally {
       setBulkLoading(false);
+    }
+  };
+
+  // Add individual or bulk extra time
+  const handleAddExtraTime = async () => {
+    setExtraTimeLoading(true);
+    try {
+      const isSingle = Boolean(extraTimeTargetStudent);
+      const payload = {
+        extraMinutes: extraMinutesInput,
+        reason: extraTimeReason,
+      };
+
+      if (isSingle) {
+        payload.studentSessionId = extraTimeTargetStudent.id;
+      } else {
+        payload.studentSessionIds = Array.from(selectedIds);
+      }
+
+      const res = await fetch('/api/siswa/extra-time', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        addToast('success', 'Waktu Ditambahkan', data.message);
+
+        // Update local student list
+        if (data.updatedSessions && Array.isArray(data.updatedSessions)) {
+          const updatedMap = new Map(data.updatedSessions.map(s => [s.id, s]));
+          setStudents(prev =>
+            prev.map(s => (updatedMap.has(s.id) ? { ...s, ...updatedMap.get(s.id) } : s))
+          );
+          if (selectedStudent && updatedMap.has(selectedStudent.id)) {
+            setSelectedStudent(prev => ({ ...prev, ...updatedMap.get(selectedStudent.id) }));
+          }
+        }
+
+        setShowExtraTimeModal(false);
+        if (!isSingle) {
+          setSelectedIds(new Set());
+        }
+      } else {
+        addToast('warning', 'Gagal', data.error || 'Gagal menambahkan waktu.');
+      }
+    } catch (err) {
+      console.error('Error adding extra time:', err);
+      addToast('warning', 'Error', 'Terjadi kesalahan jaringan.');
+    } finally {
+      setExtraTimeLoading(false);
     }
   };
 
@@ -513,7 +577,7 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => handleExtendDuration(5)}
                   className="px-2 py-0.5 rounded text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-sky-600 transition-colors cursor-pointer"
-                  title="Tambah 5 Menit"
+                  title="Tambah 5 Menit ke Semua Siswa"
                 >
                   +5m
                 </button>
@@ -521,7 +585,7 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => handleExtendDuration(10)}
                   className="px-2 py-0.5 rounded text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-sky-600 transition-colors cursor-pointer"
-                  title="Tambah 10 Menit"
+                  title="Tambah 10 Menit ke Semua Siswa"
                 >
                   +10m
                 </button>
@@ -796,6 +860,7 @@ export default function DashboardPage() {
               filteredStudents.map(student => {
                 const isSelected = selectedIds.has(student.id);
                 const isRowActive = selectedStudent?.id === student.id;
+                const extraMin = parseInt(student.device_info?.extra_time_minutes, 10) || 0;
 
                 return (
                   <div
@@ -825,7 +890,14 @@ export default function DashboardPage() {
                     </div>
 
                     <div className={styles.studentInfo}>
-                      <div className={styles.studentName}>{student.student_name}</div>
+                      <div className={styles.studentName}>
+                        <span>{student.student_name}</span>
+                        {extraMin > 0 && (
+                          <span className="ml-2 inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300" title={`Mendapat tambahan waktu +${extraMin} menit`}>
+                            +{extraMin}m
+                          </span>
+                        )}
+                      </div>
                       <div className={styles.studentMeta}>
                         <span>{student.student_class}</span>
                         {student.student_nis && <span className="text-slate-400">· NIS: {student.student_nis}</span>}
@@ -877,6 +949,22 @@ export default function DashboardPage() {
                   <span>Buka Kunci ({selectedIds.size})</span>
                 </button>
 
+                {/* Bulk Extra Time Button */}
+                <button
+                  type="button"
+                  disabled={bulkLoading}
+                  onClick={() => {
+                    setExtraTimeTargetStudent(null);
+                    setExtraMinutesInput(10);
+                    setShowExtraTimeModal(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white transition-all shadow-sm cursor-pointer"
+                  title="Beri tambahan waktu kompensasi untuk siswa terpilih"
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>+ Waktu ({selectedIds.size})</span>
+                </button>
+
                 <button
                   type="button"
                   disabled={bulkLoading}
@@ -909,6 +997,20 @@ export default function DashboardPage() {
               <div className={styles.panelHeader}>
                 <h2 className={styles.panelTitle}>Detail Siswa</h2>
                 <div className={styles.panelActions}>
+                  {/* Extra time button for selected student */}
+                  <button
+                    className="btn btn--secondary btn--sm inline-flex items-center gap-1"
+                    onClick={() => {
+                      setExtraTimeTargetStudent(selectedStudent);
+                      setExtraMinutesInput(10);
+                      setShowExtraTimeModal(true);
+                    }}
+                    title="Beri tambahan waktu kompensasi khusus siswa ini"
+                  >
+                    <Clock className="w-3.5 h-3.5 text-amber-600" />
+                    <span>+ Waktu</span>
+                  </button>
+
                   <button
                     className="btn btn--warning btn--sm inline-flex items-center gap-1"
                     onClick={() => setShowResetModal(true)}
@@ -951,6 +1053,22 @@ export default function DashboardPage() {
                     {STUDENT_STATUS_LABELS[selectedStudent.status]}
                   </span>
                 </div>
+
+                {/* Kompensasi Waktu Row */}
+                <div className={styles.detailRow}>
+                  <span className={styles.detailLabel}>Kompensasi Waktu</span>
+                  <span className={styles.detailValue}>
+                    {parseInt(selectedStudent.device_info?.extra_time_minutes, 10) > 0 ? (
+                      <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-emerald-600" />
+                        <span>+{selectedStudent.device_info.extra_time_minutes} Menit</span>
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">0 Menit</span>
+                    )}
+                  </span>
+                </div>
+
                 <div className={styles.detailRow}>
                   <span className={styles.detailLabel}>Perangkat</span>
                   <span className={styles.detailValue}>
@@ -1028,6 +1146,106 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
+
+      {/* Modal: Tambah Kompensasi Waktu (Individual / Kelompok) */}
+      {showExtraTimeModal && (
+        <div className="modal-backdrop" onClick={() => setShowExtraTimeModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 440 }}>
+            <div className="modal__header">
+              <div className="flex items-center gap-2">
+                <Clock className="w-5 h-5 text-amber-600" />
+                <h3 className="modal__title">Kompensasi Waktu Ujian</h3>
+              </div>
+              <button className="modal__close" onClick={() => setShowExtraTimeModal(false)}>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="modal__body space-y-4">
+              <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>
+                {extraTimeTargetStudent ? (
+                  <>Berikan tambahan waktu khusus untuk <strong>{extraTimeTargetStudent.student_name}</strong> ({extraTimeTargetStudent.student_class}):</>
+                ) : (
+                  <>Berikan tambahan waktu untuk <strong>{selectedIds.size} siswa terpilih</strong> sekaligus:</>
+                )}
+              </p>
+
+              {/* Quick Preset Buttons */}
+              <div className="space-y-1.5">
+                <label className="form-label" style={{ fontSize: 'var(--text-xs)' }}>Pilih Tambahan Durasi:</label>
+                <div className="grid grid-cols-4 gap-2">
+                  {[5, 10, 15, 20].map((mins) => (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => setExtraMinutesInput(mins)}
+                      className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                        extraMinutesInput === mins
+                          ? 'bg-amber-500 text-white border-amber-600 shadow-sm'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      +{mins} Menit
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Custom Minutes Input */}
+              <div className="form-group">
+                <label className="form-label" style={{ fontSize: 'var(--text-xs)' }}>Durasi Kustom (Menit):</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="120"
+                  value={extraMinutesInput}
+                  onChange={(e) => setExtraMinutesInput(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                  className="form-input text-sm font-bold"
+                />
+              </div>
+
+              {/* Reason Input */}
+              <div className="form-group">
+                <label className="form-label" style={{ fontSize: 'var(--text-xs)' }}>Alasan Kompensasi (Audit Log):</label>
+                <input
+                  type="text"
+                  value={extraTimeReason}
+                  onChange={(e) => setExtraTimeReason(e.target.value)}
+                  className="form-input text-xs"
+                  placeholder="Misal: Kendala Wi-Fi / Terlambat izin"
+                />
+              </div>
+            </div>
+            <div className="modal__footer">
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => setShowExtraTimeModal(false)}
+                disabled={extraTimeLoading}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="btn btn--primary btn--sm inline-flex items-center gap-1.5"
+                onClick={handleAddExtraTime}
+                disabled={extraTimeLoading}
+              >
+                {extraTimeLoading ? (
+                  <>
+                    <span className="spinner spinner--sm"></span>
+                    <span>Menyimpan...</span>
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-4 h-4" />
+                    <span>Tambahkan +{extraMinutesInput} Menit</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Token Modal */}
       {showTokenModal && (
