@@ -1,0 +1,14 @@
+{
+  "name": "cbt-modellink",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CBT E School — Computer Based Test with Kiosk Mode & Anti-cheat",
+  "scripts": {
+    "dev": "npm run dev --prefix web",
+    "build": "npm run build --prefix web",
+    "start": "npm run start --prefix web",
+    "lint": "npm run lint --prefix web",
+    "mobile": "npm start --prefix mobile",
+    "test:e2e": "node scripts/test_e2e.mjs"
+  }
+}

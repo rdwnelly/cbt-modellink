@@ -45,6 +45,17 @@ cbt-modellink/
 4. Aktifkan **Realtime** untuk tabel `student_sessions`, `violations`, dan `exam_sessions`.
 
 ### 2. Web Application (Next.js)
+
+**Menjalankan langsung dari folder utama (Root):**
+```bash
+# Jalankan server development langsung dari folder utama
+npm run dev
+
+# Atau menggunakan script launcher
+./start.sh
+```
+
+**Atau dari subfolder `web/`:**
 ```bash
 cd web
 npm install
@@ -56,11 +67,13 @@ cp .env.local.example .env.local
 # Jalankan server development
 npm run dev
 ```
+
 Buka browser di: `http://localhost:3000`
 - **Landing Page**: `http://localhost:3000/`
 - **Masuk Ujian Siswa**: `http://localhost:3000/masuk-ujian`
 - **Login Guru / Admin**: `http://localhost:3000/login`
 - **Live Dashboard**: `http://localhost:3000/guru/dashboard`
+- **Pengaturan Sistem & Sekolah**: `http://localhost:3000/admin/pengaturan`
 
 ### 3. Mobile Android App (React Native / Expo)
 ```bash
