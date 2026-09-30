@@ -231,3 +231,34 @@ export function playTimeExpiredSound() {
   }
 }
 
+/**
+ * 6. Bunyi Peringatan Pengawas (Proctor Alert Chime)
+ * Dibunyikan di laptop guru saat ada siswa yang terkunci atau insiden pelanggaran.
+ */
+export function playProctorNoticeChime() {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    // Pleasant dual-tone chime (587.33Hz D5 -> 880Hz A5)
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(587.33, now);
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+
+    gain.gain.setValueAtTime(0.25, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.45);
+  } catch (err) {
+    console.warn('Gagal memutar proctor chime:', err);
+  }
+}
+

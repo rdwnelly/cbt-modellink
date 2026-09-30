@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import {
   STUDENT_STATUS_LABELS,
@@ -8,6 +8,7 @@ import {
   TOKEN_TYPE_LABELS,
 } from '@/lib/constants';
 import { formatRelativeTime, formatTime, copyToClipboard } from '@/lib/utils';
+import { playProctorNoticeChime } from '@/lib/audio';
 import QRCodeModal from '@/components/QRCodeModal';
 import ViolationIcon from '@/components/ViolationIcon';
 import DeviceIcon from '@/components/DeviceIcon';
@@ -23,11 +24,16 @@ import {
   AlertTriangle,
   RotateCcw,
   Unlock,
+  Lock,
   LogOut,
   ClipboardCopy,
   CheckCircle2,
   MousePointerClick,
+  Volume2,
+  VolumeX,
   X,
+  ArrowUpDown,
+  Check,
 } from 'lucide-react';
 import styles from './page.module.css';
 
@@ -40,13 +46,22 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [toasts, setToasts] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterStatus, setFilterStatus] = useState('all');
+  const [filterStatus, setFilterStatus] = useState('all'); // 'all' | 'locked' | 'at_risk' | 'active' | 'completed' | 'disconnected'
+  const [sortBy, setSortBy] = useState('violations'); // 'violations' | 'locked_first' | 'name' | 'last_seen'
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [proctorAudioEnabled, setProctorAudioEnabled] = useState(true);
   const [showTokenModal, setShowTokenModal] = useState(false);
   const [showResetModal, setShowResetModal] = useState(false);
   const [showQRModal, setShowQRModal] = useState(false);
   const [sessionRemainingSeconds, setSessionRemainingSeconds] = useState(null);
 
   const supabase = createClient();
+  const proctorAudioRef = useRef(proctorAudioEnabled);
+
+  useEffect(() => {
+    proctorAudioRef.current = proctorAudioEnabled;
+  }, [proctorAudioEnabled]);
 
   // Fetch active sessions
   useEffect(() => {
@@ -81,9 +96,17 @@ export default function DashboardPage() {
             );
             if (payload.new.status === 'locked') {
               addToast('violation', 'Siswa Terkunci', `${payload.new.student_name} telah dikunci otomatis`);
+              if (proctorAudioRef.current) {
+                playProctorNoticeChime();
+              }
             }
           } else if (payload.eventType === 'DELETE') {
             setStudents(prev => prev.filter(s => s.id !== payload.old.id));
+            setSelectedIds(prev => {
+              const next = new Set(prev);
+              next.delete(payload.old.id);
+              return next;
+            });
           }
         }
       )
@@ -102,7 +125,6 @@ export default function DashboardPage() {
         },
         (payload) => {
           setViolations(prev => [payload.new, ...prev]);
-          // Find student name
           const student = students.find(s => s.id === payload.new.student_session_id);
           const studentName = student?.student_name || 'Siswa';
           addToast(
@@ -110,6 +132,9 @@ export default function DashboardPage() {
             `Pelanggaran: ${VIOLATION_LABELS[payload.new.type] || payload.new.type}`,
             `${studentName} — ${VIOLATION_LABELS[payload.new.type]}`
           );
+          if (proctorAudioRef.current) {
+            playProctorNoticeChime();
+          }
         }
       )
       .subscribe();
@@ -126,7 +151,6 @@ export default function DashboardPage() {
       const data = await res.json();
       if (data.sessions) {
         setSessions(data.sessions);
-        // Auto-select active session
         const active = data.sessions.find(s => s.status === 'active');
         if (active) setActiveSession(active);
         else if (data.sessions.length > 0) setActiveSession(data.sessions[0]);
@@ -173,6 +197,7 @@ export default function DashboardPage() {
     }, 5000);
   }, []);
 
+  // Single student reset / unlock
   const handleResetStudent = async (studentSessionId) => {
     try {
       const res = await fetch('/api/siswa/reset', {
@@ -181,12 +206,16 @@ export default function DashboardPage() {
         body: JSON.stringify({
           studentSessionId,
           reason: 'Reset dari Live Dashboard',
+          action: 'unlock',
         }),
       });
 
       const data = await res.json();
       if (res.ok) {
         addToast('success', 'Berhasil', data.message);
+        setStudents(prev =>
+          prev.map(s => (s.id === studentSessionId ? { ...s, status: 'active' } : s))
+        );
         setShowResetModal(false);
       } else {
         addToast('warning', 'Gagal', data.error);
@@ -194,6 +223,66 @@ export default function DashboardPage() {
     } catch (err) {
       addToast('warning', 'Error', 'Gagal mereset siswa.');
     }
+  };
+
+  // Bulk Actions: Unlock, Complete, Lock
+  const handleBulkAction = async (action) => {
+    if (selectedIds.size === 0) return;
+    setBulkLoading(true);
+
+    try {
+      const idsArray = Array.from(selectedIds);
+      const res = await fetch('/api/siswa/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          studentSessionIds: idsArray,
+          action,
+          reason: `Aksi massal (${action}) dari Live Dashboard`,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        addToast('success', 'Aksi Massal Berhasil', data.message);
+        const newStatus = action === 'complete' ? 'completed' : action === 'lock' ? 'locked' : 'active';
+        setStudents(prev =>
+          prev.map(s => (selectedIds.has(s.id) ? { ...s, status: newStatus } : s))
+        );
+        setSelectedIds(new Set());
+      } else {
+        addToast('warning', 'Gagal', data.error || 'Gagal memproses aksi massal.');
+      }
+    } catch (err) {
+      console.error('Bulk action error:', err);
+      addToast('warning', 'Error', 'Terjadi kesalahan jaringan.');
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
+  // Selection handlers
+  const toggleSelectStudent = (id) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const selectAllFiltered = () => {
+    if (filteredStudents.length > 0 && filteredStudents.every(s => selectedIds.has(s.id))) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredStudents.map(s => s.id)));
+    }
+  };
+
+  const selectOnlyLocked = () => {
+    const lockedIds = students.filter(s => s.status === 'locked').map(s => s.id);
+    setSelectedIds(new Set(lockedIds));
+    setFilterStatus('locked');
   };
 
   const handleSessionAction = async (action) => {
@@ -218,7 +307,7 @@ export default function DashboardPage() {
     }
   };
 
-  // ⏱️ Live session countdown for teacher
+  // Live session countdown for teacher
   useEffect(() => {
     if (!activeSession || activeSession.status !== 'active') {
       setSessionRemainingSeconds(null);
@@ -299,14 +388,36 @@ export default function DashboardPage() {
     }
   };
 
-  // Filter students
-  const filteredStudents = students.filter(s => {
-    const matchSearch = !searchQuery ||
-      s.student_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.student_class.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchStatus = filterStatus === 'all' || s.status === filterStatus;
-    return matchSearch && matchStatus;
-  });
+  // Filter & Sort Students
+  const filteredStudents = students
+    .filter(s => {
+      const matchSearch =
+        !searchQuery ||
+        s.student_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        s.student_class.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (s.student_nis && s.student_nis.toLowerCase().includes(searchQuery.toLowerCase()));
+
+      let matchStatus = true;
+      if (filterStatus === 'all') matchStatus = true;
+      else if (filterStatus === 'at_risk') matchStatus = (s.violation_count || 0) >= 3;
+      else matchStatus = s.status === filterStatus;
+
+      return matchSearch && matchStatus;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'violations') {
+        return (b.violation_count || 0) - (a.violation_count || 0);
+      } else if (sortBy === 'locked_first') {
+        if (a.status === 'locked' && b.status !== 'locked') return -1;
+        if (b.status === 'locked' && a.status !== 'locked') return 1;
+        return (b.violation_count || 0) - (a.violation_count || 0);
+      } else if (sortBy === 'name') {
+        return a.student_name.localeCompare(b.student_name);
+      } else if (sortBy === 'last_seen') {
+        return new Date(b.last_seen_at || 0) - new Date(a.last_seen_at || 0);
+      }
+      return 0;
+    });
 
   // Stats
   const stats = {
@@ -315,6 +426,7 @@ export default function DashboardPage() {
     locked: students.filter(s => s.status === 'locked').length,
     completed: students.filter(s => s.status === 'completed').length,
     disconnected: students.filter(s => s.status === 'disconnected').length,
+    atRisk: students.filter(s => (s.violation_count || 0) >= 3).length,
     totalViolations: violations.length,
   };
 
@@ -447,6 +559,27 @@ export default function DashboardPage() {
               </button>
             </>
           )}
+
+          {/* Audio Chime Notification Toggle for Teacher */}
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm inline-flex items-center gap-1.5"
+            onClick={() => {
+              const nextState = !proctorAudioEnabled;
+              setProctorAudioEnabled(nextState);
+              if (nextState) playProctorNoticeChime();
+              addToast('info', 'Audio Pengawas', nextState ? 'Notifikasi suara aktif' : 'Notifikasi suara dibisukan');
+            }}
+            title={proctorAudioEnabled ? 'Notifikasi Suara Pengawas Aktif' : 'Notifikasi Suara Pengawas Dibisukan'}
+          >
+            {proctorAudioEnabled ? (
+              <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5 text-slate-400" />
+            )}
+            <span className="hidden sm:inline">{proctorAudioEnabled ? 'Audio Aktif' : 'Bisu'}</span>
+          </button>
+
           <button
             className="btn btn--secondary btn--sm inline-flex items-center gap-1.5"
             onClick={() => setShowQRModal(true)}
@@ -464,23 +597,43 @@ export default function DashboardPage() {
 
       {/* Stats Cards */}
       <div className={styles.statsGrid}>
-        <div className={styles.statCard}>
+        <div
+          className={`${styles.statCard} cursor-pointer`}
+          onClick={() => setFilterStatus('all')}
+          title="Klik untuk filter semua peserta"
+        >
           <div className={styles.statValue}>{stats.total}</div>
           <div className={styles.statLabel}>Total Peserta</div>
         </div>
-        <div className={`${styles.statCard} ${styles.statActive}`}>
+        <div
+          className={`${styles.statCard} ${styles.statActive} cursor-pointer`}
+          onClick={() => setFilterStatus('active')}
+          title="Klik untuk filter peserta sedang ujian"
+        >
           <div className={styles.statValue}>{stats.active}</div>
           <div className={styles.statLabel}>Sedang Ujian</div>
         </div>
-        <div className={`${styles.statCard} ${styles.statLocked}`}>
+        <div
+          className={`${styles.statCard} ${styles.statLocked} cursor-pointer`}
+          onClick={() => setFilterStatus('locked')}
+          title="Klik untuk filter peserta terkunci"
+        >
           <div className={styles.statValue}>{stats.locked}</div>
           <div className={styles.statLabel}>Terkunci</div>
         </div>
-        <div className={`${styles.statCard} ${styles.statCompleted}`}>
+        <div
+          className={`${styles.statCard} ${styles.statCompleted} cursor-pointer`}
+          onClick={() => setFilterStatus('completed')}
+          title="Klik untuk filter peserta selesai"
+        >
           <div className={styles.statValue}>{stats.completed}</div>
           <div className={styles.statLabel}>Selesai</div>
         </div>
-        <div className={`${styles.statCard} ${styles.statViolations}`}>
+        <div
+          className={`${styles.statCard} ${styles.statViolations} cursor-pointer`}
+          onClick={() => setFilterStatus('at_risk')}
+          title="Klik untuk filter peserta rawan"
+        >
           <div className={styles.statValue}>{stats.totalViolations}</div>
           <div className={styles.statLabel}>Pelanggaran</div>
         </div>
@@ -491,8 +644,15 @@ export default function DashboardPage() {
         {/* Student List */}
         <div className={styles.studentPanel}>
           <div className={styles.panelHeader}>
-            <h2 className={styles.panelTitle}>Peserta Ujian</h2>
+            <div className="flex items-center gap-2">
+              <h2 className={styles.panelTitle}>Peserta Ujian</h2>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold">
+                {filteredStudents.length} / {students.length}
+              </span>
+            </div>
+
             <div className={styles.panelFilters}>
+              {/* Search */}
               <div className="search-input">
                 <svg className="search-input__icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
                   <circle cx="9" cy="9" r="6" />
@@ -501,75 +661,245 @@ export default function DashboardPage() {
                 <input
                   type="text"
                   className="form-input"
-                  placeholder="Cari siswa..."
+                  placeholder="Cari nama, kelas, NIS..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
-              <select
-                className="form-select"
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                style={{ minWidth: '140px' }}
-              >
-                <option value="all">Semua Status</option>
-                <option value="active">Sedang Ujian</option>
-                <option value="locked">Terkunci</option>
-                <option value="completed">Selesai</option>
-                <option value="joined">Bergabung</option>
-                <option value="disconnected">Terputus</option>
-              </select>
+
+              {/* Sort By Dropdown */}
+              <div className="flex items-center gap-1.5 text-xs text-slate-600">
+                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+                <select
+                  className="form-select py-1.5 text-xs"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  style={{ minWidth: '150px' }}
+                >
+                  <option value="violations">Pelanggaran Terbanyak</option>
+                  <option value="locked_first">Terkunci Dahulu</option>
+                  <option value="name">Nama Siswa (A-Z)</option>
+                  <option value="last_seen">Terakhir Aktif</option>
+                </select>
+              </div>
             </div>
           </div>
 
+          {/* Smart Filter Pills */}
+          <div className={styles.smartFilterBar}>
+            <button
+              type="button"
+              onClick={() => setFilterStatus('all')}
+              className={`${styles.filterPill} ${filterStatus === 'all' ? styles.filterPillActive : ''}`}
+            >
+              <span>Semua</span>
+              <span className={styles.filterCount}>{stats.total}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilterStatus('locked')}
+              className={`${styles.filterPill} ${styles.filterPillLocked} ${filterStatus === 'locked' ? styles.filterPillActive : ''}`}
+            >
+              <span>Terkunci</span>
+              <span className={`${styles.filterCount} ${stats.locked > 0 ? styles.filterCountAlert : ''}`}>
+                {stats.locked}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilterStatus('at_risk')}
+              className={`${styles.filterPill} ${filterStatus === 'at_risk' ? styles.filterPillActive : ''}`}
+            >
+              <span>⚠️ Rawan (≥3x)</span>
+              <span className={styles.filterCount}>{stats.atRisk}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilterStatus('active')}
+              className={`${styles.filterPill} ${filterStatus === 'active' ? styles.filterPillActive : ''}`}
+            >
+              <span>🟢 Sedang Ujian</span>
+              <span className={styles.filterCount}>{stats.active}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilterStatus('completed')}
+              className={`${styles.filterPill} ${filterStatus === 'completed' ? styles.filterPillActive : ''}`}
+            >
+              <span>Selesai</span>
+              <span className={styles.filterCount}>{stats.completed}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilterStatus('disconnected')}
+              className={`${styles.filterPill} ${filterStatus === 'disconnected' ? styles.filterPillActive : ''}`}
+            >
+              <span>Terputus</span>
+              <span className={styles.filterCount}>{stats.disconnected}</span>
+            </button>
+          </div>
+
+          {/* Bulk Selection Bar */}
+          <div className={styles.selectionBar}>
+            <div className={styles.selectionLeft}>
+              <label className={styles.selectAllLabel}>
+                <input
+                  type="checkbox"
+                  checked={
+                    filteredStudents.length > 0 &&
+                    filteredStudents.every(s => selectedIds.has(s.id))
+                  }
+                  onChange={selectAllFiltered}
+                  className={styles.checkboxInput}
+                />
+                <span>Pilih Semua ({filteredStudents.length})</span>
+              </label>
+
+              {stats.locked > 0 && (
+                <button
+                  type="button"
+                  onClick={selectOnlyLocked}
+                  className={styles.quickSelectBtn}
+                  title="Pilih semua siswa yang terkunci secara otomatis"
+                >
+                  <Lock className="w-3 h-3" />
+                  <span>Pilih {stats.locked} Terkunci</span>
+                </button>
+              )}
+            </div>
+
+            {selectedIds.size > 0 && (
+              <span style={{ fontWeight: 700, color: 'var(--primary-600)' }}>
+                {selectedIds.size} siswa terpilih
+              </span>
+            )}
+          </div>
+
+          {/* Student Cards List */}
           <div className={styles.studentList}>
             {filteredStudents.length === 0 ? (
               <div className="empty-state">
                 <div className="empty-state__icon">
                   <Users className="w-12 h-12 text-slate-300 mx-auto mb-2" />
                 </div>
-                <div className="empty-state__title">Belum ada peserta</div>
+                <div className="empty-state__title">Tidak ada peserta cocok</div>
                 <div className="empty-state__description">
-                  Siswa yang bergabung akan muncul di sini secara otomatis.
+                  Ubah kata kunci pencarian atau filter status untuk melihat peserta lain.
                 </div>
               </div>
             ) : (
-              filteredStudents.map(student => (
-                <div
-                  key={student.id}
-                  className={`${styles.studentCard} ${selectedStudent?.id === student.id ? styles.studentCardSelected : ''} ${student.status === 'locked' ? styles.studentCardLocked : ''}`}
-                  onClick={() => setSelectedStudent(student)}
-                >
-                  <div className={styles.studentAvatar}>
-                    {student.student_name.charAt(0).toUpperCase()}
-                  </div>
-                  <div className={styles.studentInfo}>
-                    <div className={styles.studentName}>{student.student_name}</div>
-                    <div className={styles.studentMeta}>
-                      {student.student_class}
-                      {student.device_type && (
-                        <span className={styles.deviceBadge}>
-                          <DeviceIcon type={student.device_type} className="w-3.5 h-3.5 text-slate-500 inline" />
+              filteredStudents.map(student => {
+                const isSelected = selectedIds.has(student.id);
+                const isRowActive = selectedStudent?.id === student.id;
+
+                return (
+                  <div
+                    key={student.id}
+                    className={`${styles.studentCard} ${isRowActive ? styles.studentCardSelected : ''} ${student.status === 'locked' ? styles.studentCardLocked : ''} ${isSelected ? 'ring-2 ring-sky-500 bg-sky-50/50' : ''}`}
+                    onClick={() => setSelectedStudent(student)}
+                  >
+                    {/* Checkbox Multi-Select */}
+                    <div
+                      className="flex items-center justify-center pr-1"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSelectStudent(student.id);
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => {}}
+                        className={styles.checkboxInput}
+                        aria-label={`Pilih ${student.student_name}`}
+                      />
+                    </div>
+
+                    <div className={styles.studentAvatar}>
+                      {student.student_name.charAt(0).toUpperCase()}
+                    </div>
+
+                    <div className={styles.studentInfo}>
+                      <div className={styles.studentName}>{student.student_name}</div>
+                      <div className={styles.studentMeta}>
+                        <span>{student.student_class}</span>
+                        {student.student_nis && <span className="text-slate-400">· NIS: {student.student_nis}</span>}
+                        {student.device_type && (
+                          <span className={styles.deviceBadge}>
+                            <DeviceIcon type={student.device_type} className="w-3.5 h-3.5 text-slate-500 inline" />
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className={styles.studentStatus}>
+                      <span className={`badge badge--${student.status}`}>
+                        <span className="badge__dot"></span>
+                        {STUDENT_STATUS_LABELS[student.status]}
+                      </span>
+                      {student.violation_count > 0 && (
+                        <span className={styles.violationBadge}>
+                          <AlertTriangle className="w-3 h-3 text-rose-500 inline mr-1" />
+                          {student.violation_count}
                         </span>
                       )}
                     </div>
                   </div>
-                  <div className={styles.studentStatus}>
-                    <span className={`badge badge--${student.status}`}>
-                      <span className="badge__dot"></span>
-                      {STUDENT_STATUS_LABELS[student.status]}
-                    </span>
-                    {student.violation_count > 0 && (
-                      <span className={styles.violationBadge}>
-                        <AlertTriangle className="w-3 h-3 text-rose-500 inline mr-1" />
-                        {student.violation_count}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
+
+          {/* Floating Sticky Bulk Actions Bar */}
+          {selectedIds.size > 0 && (
+            <div className={styles.bulkActionBar}>
+              <div className={styles.bulkActionInfo}>
+                <span className={styles.bulkSelectedBadge}>
+                  {selectedIds.size} Terpilih
+                </span>
+                <span className="hidden sm:inline">Aksi Massal:</span>
+              </div>
+
+              <div className={styles.bulkActionButtons}>
+                <button
+                  type="button"
+                  disabled={bulkLoading}
+                  onClick={() => handleBulkAction('unlock')}
+                  className={styles.bulkBtnUnlock}
+                  title="Buka kunci semua siswa terpilih"
+                >
+                  <Unlock className="w-3.5 h-3.5" />
+                  <span>Buka Kunci ({selectedIds.size})</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={bulkLoading}
+                  onClick={() => handleBulkAction('complete')}
+                  className={styles.bulkBtnFinish}
+                  title="Tandai selesai untuk siswa terpilih"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Selesaikan ({selectedIds.size})</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={bulkLoading}
+                  onClick={() => setSelectedIds(new Set())}
+                  className={styles.bulkBtnGhost}
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Batal</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Detail Panel */}
@@ -768,6 +1098,7 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+
       {/* QR Code Modal */}
       <QRCodeModal
         isOpen={showQRModal}
