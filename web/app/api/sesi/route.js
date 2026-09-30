@@ -83,15 +83,13 @@ export async function POST(request) {
     }
 
     // Ambil school_id dari profile
-    const { data: profile } = await supabase
+    const { data: profile } = await admin
       .from('profiles')
       .select('school_id')
       .eq('id', user.id)
       .single();
 
-    if (!profile) {
-      return NextResponse.json({ error: 'Profil tidak ditemukan.' }, { status: 404 });
-    }
+    const schoolId = profile?.school_id || 'a0000000-0000-0000-0000-000000000001';
 
     const body = await request.json();
     const {
@@ -127,7 +125,7 @@ export async function POST(request) {
     const { data: session, error } = await admin
       .from('exam_sessions')
       .insert({
-        school_id: profile.school_id,
+        school_id: schoolId,
         teacher_id: user.id,
         title: title.trim(),
         google_form_url: googleFormUrl.trim(),

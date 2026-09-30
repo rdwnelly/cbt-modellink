@@ -22,7 +22,7 @@ export async function POST(request) {
     // 1. Cari sesi ujian
     const { data: examSession, error: examError } = await supabase
       .from('exam_sessions')
-      .select('id, title, status, google_form_url, security_policy')
+      .select('id, school_id, title, status, google_form_url, security_policy')
       .eq('exam_code', examCode.toUpperCase())
       .single();
 
@@ -104,12 +104,14 @@ export async function POST(request) {
 
     // 4b. Sinkronkan data siswa ke tabel master students (agar langsung tampil di Manajemen Pengguna & Manajemen Kelas)
     try {
+      const schoolId = examSession.school_id || 'a0000000-0000-0000-0000-000000000001';
+
       // Cari ID kelas yang cocok
       let matchedClassId = null;
       const { data: matchedClass } = await supabase
         .from('classes')
         .select('id')
-        .eq('school_id', examSession.school_id)
+        .eq('school_id', schoolId)
         .ilike('name', studentClass)
         .limit(1)
         .maybeSingle();
@@ -124,7 +126,7 @@ export async function POST(request) {
         const { data: foundByNis } = await supabase
           .from('students')
           .select('id')
-          .eq('school_id', examSession.school_id)
+          .eq('school_id', schoolId)
           .eq('nis', studentNis)
           .limit(1)
           .maybeSingle();
@@ -135,7 +137,7 @@ export async function POST(request) {
         const { data: foundByName } = await supabase
           .from('students')
           .select('id')
-          .eq('school_id', examSession.school_id)
+          .eq('school_id', schoolId)
           .ilike('full_name', studentName)
           .limit(1)
           .maybeSingle();
@@ -153,7 +155,7 @@ export async function POST(request) {
         await supabase
           .from('students')
           .insert({
-            school_id: examSession.school_id,
+            school_id: schoolId,
             class_id: matchedClassId,
             nis: studentNis,
             full_name: studentName,
