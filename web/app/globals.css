@@ -892,6 +892,28 @@ input, select, textarea {
   }
 }
 
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInUp {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
@@ -929,8 +951,36 @@ input, select, textarea {
   }
 
   .modal {
+    max-width: calc(100% - var(--space-8));
+    margin: auto var(--space-4) var(--space-4);
+  }
+
+  /* Toast: smaller, bottom on mobile */
+  .toast-container {
+    top: auto;
+    bottom: calc(72px + var(--space-3)); /* above bottom nav */
+    right: var(--space-3);
+    left: var(--space-3);
     max-width: 100%;
-    margin: var(--space-4);
+  }
+
+  .toast {
+    animation: slideInUp 350ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* Larger touch targets */
+  .btn {
+    min-height: 44px;
+  }
+
+  .btn--sm {
+    min-height: 36px;
+  }
+
+  .form-input,
+  .form-select {
+    min-height: 48px;
+    font-size: 16px; /* Prevent zoom on iOS */
   }
 }
 

@@ -23,11 +23,14 @@ import {
   Lock,
   Layers,
   FileSpreadsheet,
-  Check,
   Activity,
   Wifi,
+  Clock,
+  ShieldCheck,
+  Check,
+  RefreshCw,
 } from 'lucide-react';
-import styles from '../../guru/sesi/page.module.css';
+import styles from './page.module.css';
 
 export default function PengaturanPage() {
   const [loading, setLoading] = useState(true);
@@ -165,7 +168,7 @@ export default function PengaturanPage() {
     if (initialData) {
       setFormData(JSON.parse(JSON.stringify(initialData)));
       setHasChanges(false);
-      showToast('Perubahan dibatalkan, formulir dikembalikan ke nilai awal', 'info');
+      showToast('Perubahan dibatalkan', 'info');
     }
   };
 
@@ -187,76 +190,99 @@ export default function PengaturanPage() {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
+      <div className={styles.settingsPage} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: 'var(--space-3)' }}>
         <div className="spinner spinner--xl"></div>
-        <p className="text-sm font-medium text-slate-500">Memuat Pengaturan Sekolah & Sistem...</p>
+        <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', fontWeight: 500 }}>
+          Memuat Pengaturan Sekolah & Sistem...
+        </p>
       </div>
     );
   }
 
+  const secPolicy = formData.settings.default_security_policy || {};
+
   return (
-    <div className="p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+    <div className={styles.settingsPage}>
       {/* Toast Notification */}
       {toast && (
         <div
-          className={`fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-2xl text-sm font-semibold transition-all duration-300 ${
-            toast.type === 'error'
-              ? 'bg-rose-600 text-white shadow-rose-200'
-              : toast.type === 'info'
-              ? 'bg-sky-600 text-white shadow-sky-200'
-              : 'bg-emerald-600 text-white shadow-emerald-200'
-          }`}
+          style={{
+            position: 'fixed',
+            bottom: '76px',
+            right: '20px',
+            zIndex: 100,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+            padding: '12px 18px',
+            borderRadius: 'var(--radius-md)',
+            color: '#fff',
+            fontSize: 'var(--text-sm)',
+            fontWeight: 600,
+            boxShadow: 'var(--shadow-xl)',
+            background:
+              toast.type === 'error'
+                ? 'linear-gradient(135deg, var(--danger-600), var(--danger-700))'
+                : toast.type === 'info'
+                ? 'linear-gradient(135deg, var(--primary-600), var(--primary-700))'
+                : 'linear-gradient(135deg, var(--success-600), var(--success-700))',
+          }}
         >
           {toast.type === 'error' ? (
-            <AlertCircle className="w-5 h-5 flex-shrink-0" />
+            <AlertCircle style={{ width: 18, height: 18, flexShrink: 0 }} />
           ) : (
-            <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
+            <CheckCircle2 style={{ width: 18, height: 18, flexShrink: 0 }} />
           )}
           <span>{toast.message}</span>
         </div>
       )}
 
-      {/* Header Panel */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Pengaturan Sistem & Sekolah</h1>
+      {/* Page Header */}
+      <header className={styles.pageHeader}>
+        <div className={styles.headerLeft}>
+          <div className={styles.titleRow}>
+            <h1 className={styles.pageTitle}>Pengaturan Sistem & Sekolah</h1>
             {hasChanges && (
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300 animate-pulse">
+              <span className={styles.changeBadge}>
+                <span className={styles.changeDot}></span>
                 Ada perubahan
               </span>
             )}
           </div>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className={styles.pageSubtitle}>
             Konfigurasi profil instansi sekolah, kebijakan default keamanan ujian, serta parameter Kiosk Mobile.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className={styles.headerActions}>
           {hasChanges && (
             <button
               type="button"
               onClick={handleReset}
               disabled={saving}
-              className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-sm font-bold flex items-center gap-1.5 transition-all shadow-sm"
+              className="btn btn--ghost btn--sm"
+              title="Kembalikan nilai sebelum diedit"
             >
-              <RotateCcw className="w-4 h-4 text-slate-500" /> Batal
+              <RotateCcw className="w-4 h-4" />
+              <span>Batal</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={handleExportConfig}
-            className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 bg-slate-100 hover:bg-slate-200 text-sm font-bold flex items-center gap-1.5 transition-all"
+            className="btn btn--ghost btn--sm"
+            title="Simpan konfigurasi ke format file JSON"
           >
-            <Download className="w-4 h-4 text-slate-500" /> Ekspor JSON
+            <Download className="w-4 h-4" />
+            <span>Ekspor JSON</span>
           </button>
 
           <button
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold flex items-center gap-2 transition-all shadow-md shadow-sky-600/20 disabled:opacity-50"
+            className={`btn btn--primary btn--sm ${styles.saveBtnMobile}`}
           >
             {saving ? (
               <>
@@ -271,18 +297,14 @@ export default function PengaturanPage() {
             )}
           </button>
         </div>
-      </div>
+      </header>
 
       {/* Segmented Control Tabs */}
-      <div className="flex bg-slate-200/70 p-1.5 rounded-2xl gap-1.5 overflow-x-auto border border-slate-200">
+      <nav className={styles.tabNav} aria-label="Tab Pengaturan">
         <button
           type="button"
           onClick={() => setActiveTab('school')}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap ${
-            activeTab === 'school'
-              ? 'bg-white text-sky-700 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
-          }`}
+          className={`${styles.tabBtn} ${activeTab === 'school' ? styles.active : ''}`}
         >
           <Building2 className="w-4 h-4" />
           <span>Identitas Sekolah</span>
@@ -291,11 +313,7 @@ export default function PengaturanPage() {
         <button
           type="button"
           onClick={() => setActiveTab('security')}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap ${
-            activeTab === 'security'
-              ? 'bg-white text-sky-700 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
-          }`}
+          className={`${styles.tabBtn} ${activeTab === 'security' ? styles.active : ''}`}
         >
           <ShieldAlert className="w-4 h-4" />
           <span>Kebijakan Keamanan</span>
@@ -304,227 +322,240 @@ export default function PengaturanPage() {
         <button
           type="button"
           onClick={() => setActiveTab('system')}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap ${
-            activeTab === 'system'
-              ? 'bg-white text-sky-700 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
-          }`}
+          className={`${styles.tabBtn} ${activeTab === 'system' ? styles.active : ''}`}
         >
           <Server className="w-4 h-4" />
-          <span>Sistem & Koneksi Kiosk</span>
+          <span>Sistem & Kiosk</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('stats')}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap ${
-            activeTab === 'stats'
-              ? 'bg-white text-sky-700 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
-          }`}
+          className={`${styles.tabBtn} ${activeTab === 'stats' ? styles.active : ''}`}
         >
           <Database className="w-4 h-4" />
           <span>Ringkasan Database</span>
         </button>
-      </div>
+      </nav>
 
       {/* Tab 1: Identitas Sekolah */}
       {activeTab === 'school' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 lg:p-8 shadow-sm space-y-6">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <Building2 className="w-5 h-5 text-sky-600" /> Profil Lembaga / Sekolah
-              </h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Data identitas sekolah yang tertera pada kartu ujian, kop laporan resmi, dan parameter administrasi.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Nama Resmi Sekolah *</label>
-                <input
-                  type="text"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-all outline-none"
-                  placeholder="Contoh: SMA Negeri 1 Demo"
-                  value={formData.name}
-                  onChange={(e) => {
-                    setFormData((p) => ({ ...p, name: e.target.value }));
-                    setHasChanges(true);
-                  }}
-                  required
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Kode Unik Sekolah *</label>
-                <input
-                  type="text"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono font-bold uppercase text-sky-700 focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-all outline-none"
-                  placeholder="SMA01"
-                  value={formData.code}
-                  onChange={(e) => {
-                    setFormData((p) => ({ ...p, code: e.target.value.toUpperCase() }));
-                    setHasChanges(true);
-                  }}
-                  maxLength={12}
-                  required
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Jenjang Pendidikan</label>
-                <select
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-all outline-none"
-                  value={formData.settings.level || 'SMA/MA'}
-                  onChange={(e) => updateSetting('level', e.target.value)}
-                >
-                  <option value="SD/MI">SD / MI (Tingkat Dasar)</option>
-                  <option value="SMP/MTs">SMP / MTs (Tingkat Pertama)</option>
-                  <option value="SMA/MA">SMA / MA (Tingkat Menengah Atas)</option>
-                  <option value="SMK">SMK (Tingkat Menengah Kejuruan)</option>
-                  <option value="Perguruan Tinggi">Perguruan Tinggi / Akademi</option>
-                  <option value="Bimbel/Umum">Bimbel / Lembaga Kursus Umum</option>
-                </select>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Nama Kepala Sekolah</label>
-                <input
-                  type="text"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-all outline-none"
-                  placeholder="Drs. H. Mulyadi, M.Pd."
-                  value={formData.settings.principal_name || ''}
-                  onChange={(e) => updateSetting('principal_name', e.target.value)}
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Tahun Ajaran Aktif</label>
-                <input
-                  type="text"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-all outline-none"
-                  placeholder="2026/2027"
-                  value={formData.settings.academic_year || '2026/2027'}
-                  onChange={(e) => updateSetting('academic_year', e.target.value)}
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Semester Berjalan</label>
-                <select
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-all outline-none"
-                  value={formData.settings.semester || 'Ganjil'}
-                  onChange={(e) => updateSetting('semester', e.target.value)}
-                >
-                  <option value="Ganjil">Semester Ganjil</option>
-                  <option value="Genap">Semester Genap</option>
-                  <option value="Pendek">Semester Pendek / Remedial</option>
-                </select>
+        <div className={styles.twoColLayout}>
+          <div className="card">
+            <div className="card__header">
+              <div className={styles.cardTitleRow}>
+                <div className={styles.cardIconWrap}>
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className={styles.cardTitle}>Profil Lembaga & Sekolah</h2>
+                  <p className={styles.cardSubtitle}>
+                    Data identitas resmi sekolah untuk kartu ujian, kop laporan, dan administrasi.
+                  </p>
+                </div>
               </div>
             </div>
 
-            <div className="pt-6 border-t border-slate-200/80 space-y-4">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-sky-600" /> Lokasi & Kontak Resmi
-              </h3>
+            <div className="card__body">
+              <form onSubmit={handleSave} className="space-y-4">
+                {/* Section: Data Pokok */}
+                <div className={styles.formGrid}>
+                  <div className="form-group">
+                    <label className="form-label">
+                      Nama Resmi Sekolah <span style={{ color: 'var(--danger-500)' }}>*</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Contoh: SMA Negeri 1 Jakarta"
+                      value={formData.name}
+                      onChange={(e) => {
+                        setFormData((p) => ({ ...p, name: e.target.value }));
+                        setHasChanges(true);
+                      }}
+                      required
+                    />
+                  </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">Alamat Lengkap</label>
-                <textarea
-                  rows={2}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition-all outline-none"
-                  placeholder="Jl. Pendidikan No. 1, Jakarta Pusat"
-                  value={formData.settings.address || ''}
-                  onChange={(e) => updateSetting('address', e.target.value)}
-                />
-              </div>
+                  <div className="form-group">
+                    <label className="form-label">
+                      Kode Unik Sekolah <span style={{ color: 'var(--danger-500)' }}>*</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, textTransform: 'uppercase' }}
+                      placeholder="Contoh: SMAN1"
+                      value={formData.code}
+                      onChange={(e) => {
+                        setFormData((p) => ({ ...p, code: e.target.value.toUpperCase() }));
+                        setHasChanges(true);
+                      }}
+                      maxLength={12}
+                      required
+                    />
+                  </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1">
-                    <Phone className="w-3.5 h-3.5 text-slate-400" /> No. Telepon
-                  </label>
-                  <input
-                    type="text"
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:border-sky-500 transition-all outline-none"
-                    placeholder="(021) 555-0199"
-                    value={formData.settings.phone || ''}
-                    onChange={(e) => updateSetting('phone', e.target.value)}
-                  />
+                  <div className="form-group">
+                    <label className="form-label">Jenjang Pendidikan</label>
+                    <select
+                      className="form-select"
+                      value={formData.settings.level || 'SMA/MA'}
+                      onChange={(e) => updateSetting('level', e.target.value)}
+                    >
+                      <option value="SD/MI">SD / MI (Tingkat Dasar)</option>
+                      <option value="SMP/MTs">SMP / MTs (Tingkat Pertama)</option>
+                      <option value="SMA/MA">SMA / MA (Tingkat Menengah Atas)</option>
+                      <option value="SMK">SMK (Tingkat Menengah Kejuruan)</option>
+                      <option value="Perguruan Tinggi">Perguruan Tinggi / Akademi</option>
+                      <option value="Bimbel/Umum">Bimbel / Lembaga Kursus Umum</option>
+                    </select>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Nama Kepala Sekolah</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Drs. H. Mulyadi, M.Pd."
+                      value={formData.settings.principal_name || ''}
+                      onChange={(e) => updateSetting('principal_name', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Tahun Ajaran Aktif</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="2026/2027"
+                      value={formData.settings.academic_year || '2026/2027'}
+                      onChange={(e) => updateSetting('academic_year', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Semester Berjalan</label>
+                    <select
+                      className="form-select"
+                      value={formData.settings.semester || 'Ganjil'}
+                      onChange={(e) => updateSetting('semester', e.target.value)}
+                    >
+                      <option value="Ganjil">Semester Ganjil</option>
+                      <option value="Genap">Semester Genap</option>
+                      <option value="Pendek">Semester Pendek / Remedial</option>
+                    </select>
+                  </div>
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1">
-                    <Mail className="w-3.5 h-3.5 text-slate-400" /> Email Resmi
-                  </label>
-                  <input
-                    type="email"
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:border-sky-500 transition-all outline-none"
-                    placeholder="info@cbt-eschool.sch.id"
-                    value={formData.settings.email || ''}
-                    onChange={(e) => updateSetting('email', e.target.value)}
-                  />
-                </div>
+                {/* Section Divider: Kontak & Alamat */}
+                <div className={styles.sectionDivider}>
+                  <div className={styles.sectionHeading}>
+                    <MapPin className="w-4 h-4" />
+                    <span>Lokasi & Kontak Resmi</span>
+                  </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1">
-                    <Globe className="w-3.5 h-3.5 text-slate-400" /> Website
-                  </label>
-                  <input
-                    type="url"
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:border-sky-500 transition-all outline-none"
-                    placeholder="https://cbt-eschool.sch.id"
-                    value={formData.settings.website || ''}
-                    onChange={(e) => updateSetting('website', e.target.value)}
-                  />
+                  <div className="space-y-4">
+                    <div className="form-group">
+                      <label className="form-label">Alamat Lengkap Sekolah</label>
+                      <textarea
+                        rows={2}
+                        className="form-input"
+                        placeholder="Jl. Pendidikan No. 1, Jakarta Pusat"
+                        value={formData.settings.address || ''}
+                        onChange={(e) => updateSetting('address', e.target.value)}
+                      />
+                    </div>
+
+                    <div className={styles.formGrid}>
+                      <div className="form-group">
+                        <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <Phone className="w-3.5 h-3.5" style={{ color: 'var(--text-tertiary)' }} />
+                          <span>No. Telepon</span>
+                        </label>
+                        <input
+                          type="text"
+                          className="form-input"
+                          placeholder="(021) 555-0199"
+                          value={formData.settings.phone || ''}
+                          onChange={(e) => updateSetting('phone', e.target.value)}
+                        />
+                      </div>
+
+                      <div className="form-group">
+                        <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <Mail className="w-3.5 h-3.5" style={{ color: 'var(--text-tertiary)' }} />
+                          <span>Email Resmi</span>
+                        </label>
+                        <input
+                          type="email"
+                          className="form-input"
+                          placeholder="info@cbt-eschool.sch.id"
+                          value={formData.settings.email || ''}
+                          onChange={(e) => updateSetting('email', e.target.value)}
+                        />
+                      </div>
+
+                      <div className={`${styles.fullWidth} form-group`}>
+                        <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <Globe className="w-3.5 h-3.5" style={{ color: 'var(--text-tertiary)' }} />
+                          <span>Website Resmi</span>
+                        </label>
+                        <input
+                          type="url"
+                          className="form-input"
+                          placeholder="https://cbt-eschool.sch.id"
+                          value={formData.settings.website || ''}
+                          onChange={(e) => updateSetting('website', e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              </form>
             </div>
           </div>
 
-          {/* Right Info Card */}
-          <div className="space-y-6">
-            <div className="bg-gradient-to-br from-sky-500 to-indigo-600 rounded-2xl p-6 text-white shadow-lg shadow-sky-600/15">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-12 h-12 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center">
-                  <Building2 className="w-6 h-6 text-white" />
+          {/* Right Column: Identity Preview & Info */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+            <div className={styles.previewCard}>
+              <div className={styles.previewHeader}>
+                <div className={styles.previewLogoBadge}>
+                  <Building2 className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-lg leading-tight">{formData.name || 'Nama Sekolah'}</h3>
-                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white/20 text-white mt-1 inline-block">
-                    Kode: {formData.code || '-'}
-                  </span>
+                  <h3 className={styles.previewSchoolName}>{formData.name || 'Nama Sekolah'}</h3>
+                  <span className={styles.previewSchoolCode}>KODE: {formData.code || '-'}</span>
                 </div>
               </div>
 
-              <div className="space-y-2.5 text-xs text-white/90 pt-3 border-t border-white/20">
-                <div className="flex justify-between">
-                  <span className="text-white/70">Jenjang:</span>
-                  <span className="font-bold">{formData.settings.level}</span>
+              <div className={styles.previewList}>
+                <div className={styles.previewRow}>
+                  <span>Jenjang:</span>
+                  <span className={styles.previewRowVal}>{formData.settings.level || '-'}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-white/70">Tahun Ajaran:</span>
-                  <span className="font-bold">{formData.settings.academic_year}</span>
+                <div className={styles.previewRow}>
+                  <span>Tahun Ajaran:</span>
+                  <span className={styles.previewRowVal}>{formData.settings.academic_year || '-'}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-white/70">Semester:</span>
-                  <span className="font-bold">{formData.settings.semester}</span>
+                <div className={styles.previewRow}>
+                  <span>Semester:</span>
+                  <span className={styles.previewRowVal}>{formData.settings.semester || '-'}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-white/70">Kepala Sekolah:</span>
-                  <span className="font-bold">{formData.settings.principal_name || '-'}</span>
+                <div className={styles.previewRow}>
+                  <span>Kepala Sekolah:</span>
+                  <span className={styles.previewRowVal}>{formData.settings.principal_name || '-'}</span>
                 </div>
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3">
-              <h4 className="font-bold text-slate-800 flex items-center gap-2 text-sm">
-                <ShieldAlert className="w-4 h-4 text-emerald-600" /> Multi-Tenant PostgreSQL RLS
-              </h4>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Setiap sekolah memiliki ruang lingkup data mandiri yang terisolasi menggunakan Row Level Security (RLS) PostgreSQL, menjamin kerahasiaan soal ujian dan rekapitulasi nilai.
+            <div className={styles.securityNoteCard}>
+              <div className={styles.securityNoteTitle}>
+                <ShieldCheck className="w-4 h-4" style={{ color: 'var(--success-600)' }} />
+                <span>Multi-Tenant & RLS Terisolasi</span>
+              </div>
+              <p className={styles.securityNoteText}>
+                Data sekolah Anda terisolasi dengan aman menggunakan Row Level Security (RLS) PostgreSQL. Soal, peserta, dan hasil ujian terjaga secara eksklusif.
               </p>
             </div>
           </div>
@@ -533,140 +564,203 @@ export default function PengaturanPage() {
 
       {/* Tab 2: Kebijakan Keamanan Ujian */}
       {activeTab === 'security' && (
-        <div className="max-w-4xl bg-white rounded-2xl border border-slate-200 p-6 lg:p-8 shadow-sm space-y-6">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <ShieldAlert className="w-5 h-5 text-indigo-600" /> Kebijakan Keamanan Default Ujian
-            </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              Standar keamanan berikut akan diterapkan secara otomatis setiap kali guru membuat sesi ujian baru.
-            </p>
+        <div className="card" style={{ maxWidth: 860 }}>
+          <div className="card__header">
+            <div className={styles.cardTitleRow}>
+              <div className={`${styles.cardIconWrap}`} style={{ background: 'var(--danger-50)', color: 'var(--danger-600)' }}>
+                <ShieldAlert className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className={styles.cardTitle}>Kebijakan Default Keamanan Ujian</h2>
+                <p className={styles.cardSubtitle}>
+                  Standar proteksi ini otomatis diaplikasikan pada setiap sesi ujian baru yang dibuat oleh guru.
+                </p>
+              </div>
+            </div>
           </div>
 
-          <div className="space-y-4">
-            {/* Toleransi Pelanggaran */}
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <Sliders className="w-4 h-4 text-indigo-600" /> Batas Maksimal Pelanggaran (Toleransi)
-                </h4>
-                <p className="text-xs text-slate-500 mt-1">
-                  Jumlah batas peringatan sebelum perangkat siswa terkunci secara otomatis.
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <input
-                  type="range"
-                  min="1"
-                  max="15"
-                  value={formData.settings.default_security_policy?.max_violations || 5}
-                  onChange={(e) => updateSecurityPolicy('max_violations', parseInt(e.target.value, 10))}
-                  className="w-36 accent-indigo-600 cursor-pointer"
-                />
-                <span className="w-12 text-center font-bold text-sm bg-white border border-slate-300 py-1.5 rounded-xl text-indigo-700 shadow-sm">
-                  {formData.settings.default_security_policy?.max_violations || 5}x
-                </span>
-              </div>
-            </div>
+          <div className="card__body">
+            <div className={styles.policyList}>
+              {/* Toleransi Pelanggaran */}
+              <div className={styles.policyCard}>
+                <div className={styles.policyInfo}>
+                  <div className={`${styles.policyIcon} ${styles['policyIcon--primary']}`}>
+                    <Sliders className="w-5 h-5" />
+                  </div>
+                  <div className={styles.policyDetails}>
+                    <h4 className={styles.policyTitle}>Batas Toleransi Pelanggaran</h4>
+                    <p className={styles.policyDesc}>
+                      Jumlah maksimal peringatan keluar layar sebelum perangkat siswa terkunci otomatis.
+                    </p>
+                  </div>
+                </div>
 
-            {/* Auto Lock */}
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-4">
-              <div>
-                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-rose-600" /> Auto-Lock Saat Batas Tercapai
-                </h4>
-                <p className="text-xs text-slate-500 mt-1">
-                  Kunci layar ujian siswa secara otomatis jika jumlah pelanggaran mencapai batas toleransi.
-                </p>
+                <div className={styles.policyControl}>
+                  <div className={styles.sliderWrap}>
+                    <input
+                      type="range"
+                      min="1"
+                      max="15"
+                      value={secPolicy.max_violations ?? 5}
+                      onChange={(e) => updateSecurityPolicy('max_violations', parseInt(e.target.value, 10))}
+                      className={styles.sliderInput}
+                    />
+                    <span className={styles.sliderBadge}>
+                      {secPolicy.max_violations ?? 5}x
+                    </span>
+                  </div>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => updateSecurityPolicy('auto_lock_on_limit', !formData.settings.default_security_policy?.auto_lock_on_limit)}
-                className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${
-                  formData.settings.default_security_policy?.auto_lock_on_limit ? 'bg-rose-600' : 'bg-slate-300'
-                }`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform shadow-md ${
-                    formData.settings.default_security_policy?.auto_lock_on_limit ? 'translate-x-6' : 'translate-x-1'
-                  }`}
-                />
-              </button>
-            </div>
 
-            {/* Sound Alert Pelanggaran */}
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-4">
-              <div>
-                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <Volume2 className="w-4 h-4 text-amber-600" /> Audio Alarm & Getaran Siswa
-                </h4>
-                <p className="text-xs text-slate-500 mt-1">
-                  Bunyikan alarm frekuensi tinggi (Web Audio API / Native) dan getaran khusus pada HP siswa saat pelanggaran terdeteksi.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => updateSecurityPolicy('sound_alert', !formData.settings.default_security_policy?.sound_alert)}
-                className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${
-                  formData.settings.default_security_policy?.sound_alert ? 'bg-amber-600' : 'bg-slate-300'
-                }`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform shadow-md ${
-                    formData.settings.default_security_policy?.sound_alert ? 'translate-x-6' : 'translate-x-1'
-                  }`}
-                />
-              </button>
-            </div>
+              {/* Auto Lock */}
+              <div className={styles.policyCard}>
+                <div className={styles.policyInfo}>
+                  <div className={`${styles.policyIcon} ${styles['policyIcon--danger']}`}>
+                    <Lock className="w-5 h-5" />
+                  </div>
+                  <div className={styles.policyDetails}>
+                    <h4 className={styles.policyTitle}>Kunci Otomatis (Auto-Lock) Saat Batas Tercapai</h4>
+                    <p className={styles.policyDesc}>
+                      Kunci layar siswa secara otomatis ketika pelanggaran mencapai ambang batas toleransi.
+                    </p>
+                  </div>
+                </div>
 
-            {/* Fullscreen Strict */}
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-4">
-              <div>
-                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 text-sky-600" /> Wajibkan Mode Layar Penuh (Fullscreen Enforcement)
-                </h4>
-                <p className="text-xs text-slate-500 mt-1">
-                  Siswa wajib berada dalam mode layar penuh (kiosk) untuk membaca dan menjawab soal ujian.
-                </p>
+                <div className={styles.policyControl}>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(secPolicy.auto_lock_on_limit)}
+                    onClick={() => updateSecurityPolicy('auto_lock_on_limit', !secPolicy.auto_lock_on_limit)}
+                    className={`${styles.switchBtn} ${styles.switchDanger} ${secPolicy.auto_lock_on_limit ? styles.switchOn : ''}`}
+                  >
+                    <span className={styles.switchThumb} />
+                  </button>
+                  <span className={`${styles.switchLabel} ${secPolicy.auto_lock_on_limit ? styles.active : ''}`}>
+                    {secPolicy.auto_lock_on_limit ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => updateSecurityPolicy('strict_fullscreen', !formData.settings.default_security_policy?.strict_fullscreen)}
-                className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${
-                  formData.settings.default_security_policy?.strict_fullscreen ? 'bg-sky-600' : 'bg-slate-300'
-                }`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform shadow-md ${
-                    formData.settings.default_security_policy?.strict_fullscreen ? 'translate-x-6' : 'translate-x-1'
-                  }`}
-                />
-              </button>
-            </div>
 
-            {/* Copy Paste */}
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-4">
-              <div>
-                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <FileSpreadsheet className="w-4 h-4 text-slate-600" /> Izinkan Salin/Tempel (Copy-Paste)
-                </h4>
-                <p className="text-xs text-slate-500 mt-1">
-                  Mencegah siswa menempel contekan dari luar ke formulir ujian (Disarankan: NONAKTIF).
-                </p>
+              {/* Sound Alert Pelanggaran */}
+              <div className={styles.policyCard}>
+                <div className={styles.policyInfo}>
+                  <div className={`${styles.policyIcon} ${styles['policyIcon--warning']}`}>
+                    <Volume2 className="w-5 h-5" />
+                  </div>
+                  <div className={styles.policyDetails}>
+                    <h4 className={styles.policyTitle}>Audio Alarm & Getaran Siswa</h4>
+                    <p className={styles.policyDesc}>
+                      Bunyikan alarm frekuensi tinggi (Web Audio API) dan getaran pada ponsel siswa ketika pelanggaran terdeteksi.
+                    </p>
+                  </div>
+                </div>
+
+                <div className={styles.policyControl}>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(secPolicy.sound_alert)}
+                    onClick={() => updateSecurityPolicy('sound_alert', !secPolicy.sound_alert)}
+                    className={`${styles.switchBtn} ${styles.switchWarning} ${secPolicy.sound_alert ? styles.switchOn : ''}`}
+                  >
+                    <span className={styles.switchThumb} />
+                  </button>
+                  <span className={`${styles.switchLabel} ${secPolicy.sound_alert ? styles.active : ''}`}>
+                    {secPolicy.sound_alert ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => updateSecurityPolicy('allow_copy_paste', !formData.settings.default_security_policy?.allow_copy_paste)}
-                className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${
-                  formData.settings.default_security_policy?.allow_copy_paste ? 'bg-emerald-600' : 'bg-slate-300'
-                }`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform shadow-md ${
-                    formData.settings.default_security_policy?.allow_copy_paste ? 'translate-x-6' : 'translate-x-1'
-                  }`}
-                />
-              </button>
+
+              {/* Fullscreen Strict */}
+              <div className={styles.policyCard}>
+                <div className={styles.policyInfo}>
+                  <div className={`${styles.policyIcon} ${styles['policyIcon--primary']}`}>
+                    <ShieldAlert className="w-5 h-5" />
+                  </div>
+                  <div className={styles.policyDetails}>
+                    <h4 className={styles.policyTitle}>Wajibkan Mode Layar Penuh (Fullscreen Strict)</h4>
+                    <p className={styles.policyDesc}>
+                      Siswa harus berada dalam mode fullscreen penuh untuk melihat soal dan memilih jawaban ujian.
+                    </p>
+                  </div>
+                </div>
+
+                <div className={styles.policyControl}>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(secPolicy.strict_fullscreen)}
+                    onClick={() => updateSecurityPolicy('strict_fullscreen', !secPolicy.strict_fullscreen)}
+                    className={`${styles.switchBtn} ${secPolicy.strict_fullscreen ? styles.switchOn : ''}`}
+                  >
+                    <span className={styles.switchThumb} />
+                  </button>
+                  <span className={`${styles.switchLabel} ${secPolicy.strict_fullscreen ? styles.active : ''}`}>
+                    {secPolicy.strict_fullscreen ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Copy Paste */}
+              <div className={styles.policyCard}>
+                <div className={styles.policyInfo}>
+                  <div className={`${styles.policyIcon} ${styles['policyIcon--neutral']}`}>
+                    <FileSpreadsheet className="w-5 h-5" />
+                  </div>
+                  <div className={styles.policyDetails}>
+                    <h4 className={styles.policyTitle}>Izinkan Salin / Tempel (Copy-Paste)</h4>
+                    <p className={styles.policyDesc}>
+                      Mencegah siswa menempel contekan dari luar ke formulir jawaban ujian (Disarankan: Nonaktif).
+                    </p>
+                  </div>
+                </div>
+
+                <div className={styles.policyControl}>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(secPolicy.allow_copy_paste)}
+                    onClick={() => updateSecurityPolicy('allow_copy_paste', !secPolicy.allow_copy_paste)}
+                    className={`${styles.switchBtn} ${secPolicy.allow_copy_paste ? styles.switchOn : ''}`}
+                  >
+                    <span className={styles.switchThumb} />
+                  </button>
+                  <span className={`${styles.switchLabel} ${secPolicy.allow_copy_paste ? styles.active : ''}`}>
+                    {secPolicy.allow_copy_paste ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Late Entry */}
+              <div className={styles.policyCard}>
+                <div className={styles.policyInfo}>
+                  <div className={`${styles.policyIcon} ${styles['policyIcon--accent']}`}>
+                    <Clock className="w-5 h-5" />
+                  </div>
+                  <div className={styles.policyDetails}>
+                    <h4 className={styles.policyTitle}>Izinkan Siswa Masuk Terlambat</h4>
+                    <p className={styles.policyDesc}>
+                      Izinkan siswa bergabung setelah waktu mulai sesi telah lewat dengan sisa waktu yang tersedia.
+                    </p>
+                  </div>
+                </div>
+
+                <div className={styles.policyControl}>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(secPolicy.late_entry_allowed)}
+                    onClick={() => updateSecurityPolicy('late_entry_allowed', !secPolicy.late_entry_allowed)}
+                    className={`${styles.switchBtn} ${secPolicy.late_entry_allowed ? styles.switchOn : ''}`}
+                  >
+                    <span className={styles.switchThumb} />
+                  </button>
+                  <span className={`${styles.switchLabel} ${secPolicy.late_entry_allowed ? styles.active : ''}`}>
+                    {secPolicy.late_entry_allowed ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -674,64 +768,64 @@ export default function PengaturanPage() {
 
       {/* Tab 3: Sistem & Koneksi Kiosk */}
       {activeTab === 'system' && (
-        <div className="max-w-4xl bg-white rounded-2xl border border-slate-200 p-6 lg:p-8 shadow-sm space-y-6">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <Server className="w-5 h-5 text-indigo-600" /> Parameter Server & Kiosk Mobile
-            </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              Konfigurasi host backend dan frekuensi deteksi detak jantung realtime untuk sinkronisasi perangkat siswa.
-            </p>
+        <div className="card" style={{ maxWidth: 860 }}>
+          <div className="card__header">
+            <div className={styles.cardTitleRow}>
+              <div className={styles.cardIconWrap}>
+                <Server className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className={styles.cardTitle}>Parameter Server & Kiosk Mobile</h2>
+                <p className={styles.cardSubtitle}>
+                  Konfigurasi host backend dan frekuensi deteksi detak jantung realtime perangkat siswa.
+                </p>
+              </div>
+            </div>
           </div>
 
-          <div className="space-y-5">
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">
-                  Alamat Server API / Backend Host
-                </label>
-                <span className="text-xs text-emerald-600 font-bold flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span> Live Online
+          <div className="card__body space-y-5">
+            <div className="form-group">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                <label className="form-label">Alamat Server API / Backend Host</label>
+                <span style={{ fontSize: 'var(--text-xs)', color: 'var(--success-700)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span className={styles.liveDot}></span> Live Server
                 </span>
               </div>
               <input
                 type="url"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono text-slate-900 focus:bg-white focus:border-sky-500 transition-all outline-none"
+                className="form-input"
+                style={{ fontFamily: 'var(--font-mono)' }}
                 placeholder="http://172.20.10.2:3000"
                 value={formData.settings.api_server_url || ''}
                 onChange={(e) => updateSetting('api_server_url', e.target.value)}
               />
-              <p className="text-xs text-slate-500">
-                Alamat IP atau domain yang dibaca oleh aplikasi mobile Kiosk untuk menghubungi server ujian.
-              </p>
+              <span className="form-hint">
+                Alamat IP atau domain yang dibaca oleh aplikasi mobile Kiosk siswa untuk menghubungi server ujian.
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">
-                  Interval Detak Jantung Siswa (Heartbeat)
-                </label>
+            <div className={styles.formGrid}>
+              <div className="form-group">
+                <label className="form-label">Interval Detak Jantung Siswa (Heartbeat)</label>
                 <select
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:border-sky-500 transition-all outline-none"
+                  className="form-select"
                   value={formData.settings.heartbeat_interval_sec || 10}
                   onChange={(e) => updateSetting('heartbeat_interval_sec', parseInt(e.target.value, 10))}
                 >
-                  <option value={5}>5 Detik (Skala Kecil / Responsif Tinggi)</option>
+                  <option value={5}>5 Detik (Skala Kecil / Sangat Responsif)</option>
                   <option value={10}>10 Detik (Standar Rekomendasi)</option>
                   <option value={15}>15 Detik (Hemat Bandwidth)</option>
                   <option value={30}>30 Detik (Jaringan Terbatas)</option>
                 </select>
-                <p className="text-xs text-slate-500">
+                <span className="form-hint">
                   Frekuensi ping ke server untuk memastikan siswa tidak menutup paksa aplikasi.
-                </p>
+                </span>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">
-                  Retensi Log Pelanggaran Selesai
-                </label>
+              <div className="form-group">
+                <label className="form-label">Retensi Log Pelanggaran Selesai</label>
                 <select
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:border-sky-500 transition-all outline-none"
+                  className="form-select"
                   value={formData.settings.auto_archive_days || 30}
                   onChange={(e) => updateSetting('auto_archive_days', parseInt(e.target.value, 10))}
                 >
@@ -740,34 +834,41 @@ export default function PengaturanPage() {
                   <option value={90}>90 Hari (1 Semester)</option>
                   <option value={365}>1 Tahun Ajaran Penuh</option>
                 </select>
-                <p className="text-xs text-slate-500">
+                <span className="form-hint">
                   Laporan dan rekaman pelanggaran diarsipkan secara otomatis setelah periode ini.
-                </p>
+                </span>
               </div>
             </div>
 
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 mt-4 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                Status Layanan & Sub-Sistem Realtime
-              </h4>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
-                  <span className="text-slate-500 block mb-1">PostgreSQL DB:</span>
-                  <span className="font-bold text-emerald-600 flex items-center gap-1.5">
-                    <Database className="w-3.5 h-3.5" /> Supabase Connected
-                  </span>
+            <div className={styles.sectionDivider}>
+              <div className={styles.sectionHeading}>
+                <Activity className="w-4 h-4" />
+                <span>Status Layanan Sub-Sistem Realtime</span>
+              </div>
+
+              <div className={styles.systemGrid}>
+                <div className={styles.statusCard}>
+                  <span className={styles.statusCardLabel}>Database Core</span>
+                  <div className={styles.statusCardVal}>
+                    <Database className="w-3.5 h-3.5" style={{ color: 'var(--success-600)' }} />
+                    <span>Supabase Postgres</span>
+                  </div>
                 </div>
-                <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
-                  <span className="text-slate-500 block mb-1">Realtime WebSocket:</span>
-                  <span className="font-bold text-emerald-600 flex items-center gap-1.5">
-                    <Wifi className="w-3.5 h-3.5" /> Channel Active
-                  </span>
+
+                <div className={styles.statusCard}>
+                  <span className={styles.statusCardLabel}>WebSocket Stream</span>
+                  <div className={styles.statusCardVal}>
+                    <Wifi className="w-3.5 h-3.5" style={{ color: 'var(--success-600)' }} />
+                    <span>Realtime Channel Aktif</span>
+                  </div>
                 </div>
-                <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
-                  <span className="text-slate-500 block mb-1">Student Audio Engine:</span>
-                  <span className="font-bold text-sky-600 flex items-center gap-1.5">
-                    <Activity className="w-3.5 h-3.5" /> Web Audio API Ready
-                  </span>
+
+                <div className={styles.statusCard}>
+                  <span className={styles.statusCardLabel}>Client Audio Engine</span>
+                  <div className={styles.statusCardVal} style={{ color: 'var(--primary-600)' }}>
+                    <Volume2 className="w-3.5 h-3.5" style={{ color: 'var(--primary-600)' }} />
+                    <span>Web Audio Ready</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -777,74 +878,84 @@ export default function PengaturanPage() {
 
       {/* Tab 4: Ringkasan Database & Agregat */}
       {activeTab === 'stats' && (
-        <div className="space-y-6 max-w-5xl">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)', maxWidth: 1000 }}>
+          <div className={styles.statsRow}>
+            <div className={styles.statItem}>
+              <div className={styles.statItemIcon} style={{ background: 'var(--primary-50)', color: 'var(--primary-600)' }}>
                 <Layers className="w-6 h-6" />
               </div>
-              <div>
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Total Kelas</span>
-                <h3 className="text-3xl font-black text-slate-900 mt-0.5">{stats.classes}</h3>
+              <div className={styles.statItemInfo}>
+                <span className={styles.statItemNum}>{stats.classes}</span>
+                <span className={styles.statItemTitle}>Total Kelas</span>
               </div>
             </div>
 
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+            <div className={styles.statItem}>
+              <div className={styles.statItemIcon} style={{ background: 'var(--accent-50)', color: 'var(--accent-600)' }}>
                 <GraduationCap className="w-6 h-6" />
               </div>
-              <div>
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Siswa Terdaftar</span>
-                <h3 className="text-3xl font-black text-slate-900 mt-0.5">{stats.students}</h3>
+              <div className={styles.statItemInfo}>
+                <span className={styles.statItemNum}>{stats.students}</span>
+                <span className={styles.statItemTitle}>Siswa Terdaftar</span>
               </div>
             </div>
 
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <div className={styles.statItem}>
+              <div className={styles.statItemIcon} style={{ background: 'var(--success-50)', color: 'var(--success-600)' }}>
                 <Users className="w-6 h-6" />
               </div>
-              <div>
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Guru Pengawas</span>
-                <h3 className="text-3xl font-black text-slate-900 mt-0.5">{stats.teachers}</h3>
+              <div className={styles.statItemInfo}>
+                <span className={styles.statItemNum}>{stats.teachers}</span>
+                <span className={styles.statItemTitle}>Guru Pengawas</span>
               </div>
             </div>
 
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <div className={styles.statItem}>
+              <div className={styles.statItemIcon} style={{ background: 'var(--warning-50)', color: 'var(--warning-600)' }}>
                 <Calendar className="w-6 h-6" />
               </div>
-              <div>
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Sesi Ujian</span>
-                <h3 className="text-3xl font-black text-slate-900 mt-0.5">{stats.sessions}</h3>
+              <div className={styles.statItemInfo}>
+                <span className={styles.statItemNum}>{stats.sessions}</span>
+                <span className={styles.statItemTitle}>Sesi Ujian</span>
               </div>
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 lg:p-8 shadow-sm space-y-4">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">Pemeliharaan & Cadangan Konfigurasi</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Simpan salinan data berkala untuk keamanan operasional dan audit ujian sekolah.
-              </p>
+          <div className="card">
+            <div className="card__header">
+              <div className={styles.cardTitleRow}>
+                <div className={styles.cardIconWrap}>
+                  <Database className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className={styles.cardTitle}>Pemeliharaan & Cadangan Konfigurasi</h3>
+                  <p className={styles.cardSubtitle}>
+                    Simpan salinan data berkala untuk keamanan operasional dan audit ujian sekolah.
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <div className="flex flex-wrap gap-3 pt-2">
-              <button
-                type="button"
-                onClick={handleExportConfig}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold flex items-center gap-2 transition-all"
-              >
-                <Download className="w-4 h-4 text-sky-600" />
-                <span>Unduh File Konfigurasi Sekolah (.json)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => fetchSettings()}
-                className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-bold flex items-center gap-2 transition-all shadow-sm"
-              >
-                <RotateCcw className="w-4 h-4 text-slate-500" />
-                <span>Segarkan Statistik Database</span>
-              </button>
+            <div className="card__body">
+              <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={handleExportConfig}
+                  className="btn btn--primary btn--sm"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Unduh File Konfigurasi (.json)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => fetchSettings()}
+                  className="btn btn--ghost btn--sm"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  <span>Segarkan Statistik Database</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
