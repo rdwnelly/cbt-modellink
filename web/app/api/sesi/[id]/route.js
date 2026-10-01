@@ -45,6 +45,15 @@ export async function GET(request, { params }) {
           id, student_name, student_class, student_nis,
           device_type, device_info, status, violation_count,
           joined_at, completed_at, last_seen_at
+        ),
+        violations (
+          id, student_session_id, type, description,
+          device_type, timestamp, created_at
+        ),
+        reset_logs (
+          id, student_session_id, teacher_id, reason,
+          previous_status, previous_violation_count, created_at,
+          teacher:profiles(full_name)
         )
       `)
       .eq('id', id)
