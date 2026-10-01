@@ -49,18 +49,35 @@ export async function POST(request) {
 
     const admin = createAdminClient();
 
-    // Ambil data student sessions untuk verifikasi kepemilikan guru
+    // Dapatkan data profil user (role & school_id)
+    const { data: profile } = await admin
+      .from('profiles')
+      .select('school_id, role')
+      .eq('id', user.id)
+      .single();
+
+    const userSchoolId = profile?.school_id || 'a0000000-0000-0000-0000-000000000001';
+    const isAdmin = profile?.role === 'admin';
+
+    // Ambil data student sessions untuk verifikasi akses pengawas
     const { data: sessions, error: fetchError } = await admin
       .from('student_sessions')
-      .select('id, student_name, status, violation_count, exam_session_id, exam_sessions!inner(teacher_id)')
+      .select('id, student_name, status, violation_count, exam_session_id, exam_sessions!inner(teacher_id, school_id)')
       .in('id', targetIds);
 
     if (fetchError || !sessions || sessions.length === 0) {
       return NextResponse.json({ error: 'Sesi siswa tidak ditemukan.' }, { status: 404 });
     }
 
-    // Pastikan seluruh sesi milik guru yang sedang login
-    const unauthorized = sessions.some(s => s.exam_sessions?.teacher_id !== user.id);
+    // Izinkan jika user adalah admin, guru pembuat sesi, atau guru di sekolah yang sama
+    const unauthorized = sessions.some(s => {
+      if (isAdmin) return false;
+      if (s.exam_sessions?.teacher_id === user.id) return false;
+      const sSchool = s.exam_sessions?.school_id || 'a0000000-0000-0000-0000-000000000001';
+      if (sSchool === userSchoolId) return false;
+      return true;
+    });
+
     if (unauthorized) {
       return NextResponse.json({ error: 'Anda tidak memiliki hak akses ke sesi ini.' }, { status: 403 });
     }
@@ -97,6 +114,9 @@ export async function POST(request) {
     };
     if (action === 'complete') {
       updatePayload.completed_at = new Date().toISOString();
+    }
+    if (action === 'unlock') {
+      updatePayload.violation_count = 0;
     }
 
     const { data: updated, error: updateError } = await admin
