@@ -43,6 +43,7 @@ export default function UjianPage() {
   const [tokenSuccess, setTokenSuccess] = useState('');
   const [remainingSeconds, setRemainingSeconds] = useState(null);
   const hasWarned5MinRef = useRef(false);
+  const lastViolationTimeRef = useRef(0);
 
   const iframeRef = useRef(null);
   const containerRef = useRef(null);
@@ -59,7 +60,12 @@ export default function UjianPage() {
 
     const handlers = [];
 
-    // 1. Tab Switch / Visibility Change Detection
+    // Helper cek apakah sedang di perangkat sentuh / mobile
+    const isTouchDevice = 
+      typeof window !== 'undefined' && 
+      ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+
+    // 1. Tab Switch / Visibility Change Detection (Sangat akurat untuk ganti tab/minimize/split)
     const handleVisibilityChange = () => {
       if (document.hidden) {
         reportViolation('tab_switch', 'Siswa meninggalkan tab ujian');
@@ -69,31 +75,132 @@ export default function UjianPage() {
     handlers.push(() => document.removeEventListener('visibilitychange', handleVisibilityChange));
 
     // 2. Window Blur / Focus Detection
+    // PENTING: Saat siswa mengetik di iframe Google Form atau saat keyboard virtual muncul di HP,
+    // window akan kehilangan fokus (blur). Kita harus membedakannya dengan siswa yang sengaja keluar.
+    let blurTimeout;
     const handleBlur = () => {
-      reportViolation('tab_switch', 'Jendela ujian kehilangan fokus');
+      clearTimeout(blurTimeout);
+      blurTimeout = setTimeout(() => {
+        // Cek apakah fokus saat ini berada di dalam iframe lembar ujian
+        const isExamIframeActive = 
+          document.activeElement === iframeRef.current || 
+          document.activeElement?.tagName === 'IFRAME';
+
+        if (isExamIframeActive) {
+          // Siswa sedang aktif berinteraksi atau mengetik di lembar ujian -> BUKAN pelanggaran
+          return;
+        }
+
+        // Di perangkat sentuh (HP/tablet), kemunculan keyboard virtual (IME) memicu blur pada window
+        // Jika dokumen masih tampak (document.hidden === false), jangan anggap sebagai pelanggaran
+        if (!document.hidden && isTouchDevice) {
+          return;
+        }
+
+        // Jika dokumen benar-benar tersembunyi, visibilitychange yang akan menanganinya
+        if (document.hidden) {
+          return;
+        }
+
+        // Untuk desktop: jika window benar-benar tidak memiliki fokus dan dokumen tidak aktif
+        if (!document.hasFocus()) {
+          reportViolation('tab_switch', 'Jendela ujian kehilangan fokus');
+        }
+      }, 300);
     };
     window.addEventListener('blur', handleBlur);
-    handlers.push(() => window.removeEventListener('blur', handleBlur));
+    handlers.push(() => {
+      window.removeEventListener('blur', handleBlur);
+      clearTimeout(blurTimeout);
+    });
 
     // 3. Fullscreen Exit Detection
+    // Di browser HP (seperti Android Chrome), saat keyboard virtual muncul, Android sering
+    // membatalkan atau menunda mode fullscreen agar keyboard bisa ditampilkan.
+    let fullscreenTimeout;
     const handleFullscreenChange = () => {
       if (!document.fullscreenElement) {
         setIsFullscreen(false);
-        reportViolation('exit_fullscreen', 'Siswa keluar dari mode layar penuh');
+
+        clearTimeout(fullscreenTimeout);
+        fullscreenTimeout = setTimeout(() => {
+          // Deteksi apakah keyboard virtual HP sedang terbuka
+          // visualViewport.height akan menyusut signifikan saat keyboard muncul
+          const isKeyboardOpen = 
+            typeof window !== 'undefined' && 
+            window.visualViewport && 
+            window.visualViewport.height < window.innerHeight * 0.88;
+
+          const isInteractingWithForm = 
+            document.activeElement === iframeRef.current || 
+            document.activeElement?.tagName === 'IFRAME' ||
+            document.activeElement?.tagName === 'INPUT' ||
+            document.activeElement?.tagName === 'TEXTAREA';
+
+          // Jika di perangkat sentuh dan keyboard terbuka atau siswa sedang aktif di formulir ujian,
+          // jangan laporkan pelanggaran!
+          if (isTouchDevice && (isKeyboardOpen || isInteractingWithForm)) {
+            return;
+          }
+
+          // Jika dokumen tersembunyi (berpindah aplikasi/tab), biarkan visibilitychange yang mencatat
+          if (document.hidden) {
+            return;
+          }
+
+          // Siswa benar-benar keluar dari mode fullscreen
+          reportViolation('exit_fullscreen', 'Siswa keluar dari mode layar penuh');
+        }, 700);
+      } else {
+        clearTimeout(fullscreenTimeout);
+        setIsFullscreen(true);
       }
     };
     document.addEventListener('fullscreenchange', handleFullscreenChange);
-    handlers.push(() => document.removeEventListener('fullscreenchange', handleFullscreenChange));
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    handlers.push(() => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+      clearTimeout(fullscreenTimeout);
+    });
 
     // 4. Window Resize Detection
+    // Di HP, saat keyboard muncul/tutup, tinggi (height) berubah drastis namun lebar (width) tetap.
+    let lastWidth = typeof window !== 'undefined' ? window.innerWidth : 0;
     let resizeTimeout;
     const handleResize = () => {
       clearTimeout(resizeTimeout);
       resizeTimeout = setTimeout(() => {
-        if (!document.fullscreenElement) {
-          reportViolation('window_resize', 'Ukuran jendela diubah');
+        const currentWidth = window.innerWidth;
+
+        // Di HP / perangkat sentuh:
+        // Kemunculan keyboard virtual HANYA mengubah tinggi (height), lebar (width) tetap sama!
+        const widthDiff = Math.abs(currentWidth - lastWidth);
+        if (isTouchDevice && widthDiff < 20) {
+          // Hanya tinggi yang berubah -> ini adalah kemunculan/penutupan keyboard HP, BUKAN pelanggaran!
+          return;
         }
-      }, 500);
+
+        lastWidth = currentWidth;
+
+        // Jika sedang dalam mode fullscreen resmi, abaikan perubahan ukuran internal
+        if (document.fullscreenElement) {
+          return;
+        }
+
+        // Di HP, hanya laporkan jika terdeteksi split-screen nyata (lebar berkurang drastis)
+        if (isTouchDevice) {
+          const screenW = window.screen.availWidth || window.screen.width || currentWidth;
+          const isSplitScreen = currentWidth < screenW * 0.7;
+          if (isSplitScreen && !document.hidden) {
+            reportViolation('window_resize', 'Mode layar terpisah (split-screen) terdeteksi');
+          }
+          return;
+        }
+
+        // Di desktop (PC / laptop): laporkan jika ukuran jendela diubah tanpa fullscreen
+        reportViolation('window_resize', 'Ukuran jendela diubah');
+      }, 400);
     };
     window.addEventListener('resize', handleResize);
     handlers.push(() => {
@@ -433,6 +540,13 @@ export default function UjianPage() {
 
 
   const reportViolation = useCallback(async (type, description) => {
+    // Cooldown 1.5s untuk mencegah spam pelanggaran beruntun dari event browser/keyboard
+    const now = Date.now();
+    if (now - lastViolationTimeRef.current < 1500) {
+      return;
+    }
+    lastViolationTimeRef.current = now;
+
     // Tambah violation count lokal
     setViolationCount(prev => {
       const newCount = prev + 1;

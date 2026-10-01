@@ -22,8 +22,11 @@ import { THEME, VIOLATION_TYPES } from '../utils/constants';
 // Injected JavaScript untuk memblokir seleksi teks, copy/paste, klik kanan, dan mendeteksi submission
 const INJECTED_SECURITY_JS = `
   (function() {
-    // 1. Blokir Context Menu / Klik Kanan / Long Press
+    // 1. Blokir Context Menu / Klik Kanan / Long Press (kecuali saat mengetik di input/textarea)
     document.addEventListener('contextmenu', function(e) {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+        return true;
+      }
       e.preventDefault();
       window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'text_search', desc: 'Percobaan context menu / pencarian teks' }));
       return false;
