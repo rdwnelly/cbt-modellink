@@ -42,7 +42,15 @@ export async function GET(request) {
       .select(`
         *,
         teacher:profiles(full_name, email),
-        student_sessions(count)
+        student_sessions (
+          id,
+          student_name,
+          student_class,
+          student_nis,
+          status,
+          violation_count,
+          joined_at
+        )
       `)
       .eq('school_id', schoolId)
       .order('created_at', { ascending: false });
@@ -140,7 +148,19 @@ export async function POST(request) {
         },
         status: 'draft',
       })
-      .select()
+      .select(`
+        *,
+        teacher:profiles(full_name, email),
+        student_sessions (
+          id,
+          student_name,
+          student_class,
+          student_nis,
+          status,
+          violation_count,
+          joined_at
+        )
+      `)
       .single();
 
     if (error) {
@@ -151,6 +171,62 @@ export async function POST(request) {
     return NextResponse.json({ session }, { status: 201 });
   } catch (err) {
     console.error('Create session error:', err);
+    return NextResponse.json({ error: 'Terjadi kesalahan server.' }, { status: 500 });
+  }
+}
+
+// DELETE: Hapus sesi ujian massal
+export async function DELETE(request) {
+  try {
+    const admin = createAdminClient();
+    let user = null;
+
+    const authHeader = request.headers.get('Authorization');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.replace('Bearer ', '').trim();
+      const { data: userData } = await admin.auth.getUser(token);
+      user = userData?.user;
+    }
+
+    if (!user) {
+      const supabase = await createClient();
+      const { data: userData } = await supabase.auth.getUser();
+      user = userData?.user;
+    }
+
+    if (!user) {
+      return NextResponse.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
+    }
+
+    const { data: profile } = await admin
+      .from('profiles')
+      .select('school_id, role')
+      .eq('id', user.id)
+      .single();
+
+    const schoolId = profile?.school_id || 'a0000000-0000-0000-0000-000000000001';
+
+    const body = await request.json();
+    const { sessionIds } = body;
+
+    if (!Array.isArray(sessionIds) || sessionIds.length === 0) {
+      return NextResponse.json({ error: 'Daftar ID sesi ujian wajib diisi.' }, { status: 400 });
+    }
+
+    const { error } = await admin
+      .from('exam_sessions')
+      .delete()
+      .in('id', sessionIds)
+      .eq('school_id', schoolId);
+
+    if (error) {
+      console.error('Bulk delete sessions error:', error);
+      return NextResponse.json({ error: 'Gagal menghapus sesi ujian terpilih.' }, { status: 500 });
+    }
+
+    return NextResponse.json({ success: true, count: sessionIds.length });
+  } catch (err) {
+    console.error('Delete sessions error:', err);
     return NextResponse.json({ error: 'Terjadi kesalahan server.' }, { status: 500 });
   }
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { generateCode } from '@/lib/utils';
 
 async function getAuthUser(request) {
   const admin = createAdminClient();
@@ -118,18 +119,31 @@ export async function PUT(request, { params }) {
     }
 
     // Update field lainnya
-    if (body.title) updateData.title = body.title;
-    if (body.googleFormUrl) updateData.google_form_url = body.googleFormUrl;
-    if (body.durationMinutes) updateData.duration_minutes = body.durationMinutes;
+    if (body.title) updateData.title = body.title.trim();
+    if (body.googleFormUrl) updateData.google_form_url = body.googleFormUrl.trim();
+    if (body.durationMinutes) updateData.duration_minutes = parseInt(body.durationMinutes, 10);
     if (body.securityPolicy) updateData.security_policy = body.securityPolicy;
     if (body.classIds) updateData.class_ids = body.classIds;
+    if (body.regenerateCode) updateData.exam_code = generateCode(6);
 
     const { data: session, error } = await admin
       .from('exam_sessions')
       .update(updateData)
       .eq('id', id)
       .eq('school_id', schoolId)
-      .select()
+      .select(`
+        *,
+        teacher:profiles(full_name, email),
+        student_sessions(
+          id,
+          student_name,
+          student_class,
+          student_nis,
+          status,
+          violation_count,
+          joined_at
+        )
+      `)
       .single();
 
     if (error) {
