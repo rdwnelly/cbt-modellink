@@ -40,6 +40,13 @@ const ReportIcon = () => (
   </svg>
 );
 
+const CardIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
+    <rect x="2.5" y="4" width="15" height="12" rx="2" />
+    <path d="M2.5 8h15M6 12h3M12 12h2" strokeLinecap="round" />
+  </svg>
+);
+
 const UserIcon = () => (
   <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
     <circle cx="10" cy="7" r="3" />
@@ -124,6 +131,7 @@ export default function AdminLayoutClient({ profile, initials, children }) {
             <span className={styles.navSectionTitle}>Menu Utama</span>
             <NavItem href="/guru/dashboard" icon={DashboardIcon} pathname={pathname} onClick={() => setDrawerOpen(false)}>Dashboard</NavItem>
             <NavItem href="/guru/sesi" icon={ExamIcon} pathname={pathname} onClick={() => setDrawerOpen(false)}>Sesi Ujian</NavItem>
+            <NavItem href="/guru/kartu-ujian" icon={CardIcon} pathname={pathname} onClick={() => setDrawerOpen(false)}>Kartu Ujian</NavItem>
             <NavItem href="/guru/laporan" icon={ReportIcon} pathname={pathname} onClick={() => setDrawerOpen(false)}>Laporan</NavItem>
           </div>
 

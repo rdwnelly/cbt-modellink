@@ -39,10 +39,10 @@ export async function GET(request) {
       targetSchoolId = defaultSchool?.id || 'a0000000-0000-0000-0000-000000000001';
     }
 
-    // Query daftar kelas
+    // Query daftar kelas beserta siswa terdaftar
     let query = supabase
       .from('classes')
-      .select('id, name, grade, academic_year')
+      .select('id, name, grade, academic_year, students(id, nis, full_name)')
       .eq('school_id', targetSchoolId)
       .order('name');
 

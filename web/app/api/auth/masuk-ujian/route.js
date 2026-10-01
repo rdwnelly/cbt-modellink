@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { detectDeviceType } from '@/lib/utils';
+import { detectDeviceType, generateNomorUjian } from '@/lib/utils';
 
 export async function POST(request) {
   try {
@@ -8,7 +8,12 @@ export async function POST(request) {
     const examCode = (body.examCode || '').trim();
     const studentName = (body.studentName || body.name || '').trim();
     const studentClass = (body.studentClass || body.kelas || '').trim();
-    const studentNis = (body.studentNis || body.nis || '').trim() || null;
+    let studentNis = (body.studentNis || body.nis || body.nomorUjian || body.examNumber || '').trim();
+
+    // Jika Nomor Ujian belum diisi, otomatis buatkan Nomor Ujian resmi standar nasional
+    if (!studentNis && studentName) {
+      studentNis = generateNomorUjian({ studentName, className: studentClass });
+    }
 
     if (!examCode || !studentName || !studentClass) {
       return NextResponse.json(

@@ -19,44 +19,185 @@ import ViolationOverlay from '../components/ViolationOverlay';
 import TokenModal from '../components/TokenModal';
 import { THEME, VIOLATION_TYPES } from '../utils/constants';
 
-// Injected JavaScript untuk memblokir seleksi teks, copy/paste, klik kanan, dan mendeteksi submission
+// Injected JavaScript untuk memblokir penekanan lama (long-press), seleksi teks, pergeseran kursor, copy/paste, dan klik kanan di dalam soal
 const INJECTED_SECURITY_JS = `
   (function() {
-    // 1. Blokir Context Menu / Klik Kanan / Long Press (kecuali saat mengetik di input/textarea)
+    // 1. Suntikkan CSS Anti Seleksi & Anti Long-Press Callout
+    function applySecurityStyles() {
+      var existing = document.getElementById('cbt-security-style');
+      if (!existing) {
+        var style = document.createElement('style');
+        style.id = 'cbt-security-style';
+        style.innerHTML = [
+          '*, *::before, *::after {',
+          '  -webkit-user-select: none !important;',
+          '  -moz-user-select: none !important;',
+          '  -ms-user-select: none !important;',
+          '  user-select: none !important;',
+          '  -webkit-touch-callout: none !important;',
+          '  -webkit-user-drag: none !important;',
+          '}',
+          'input[type="text"], input[type="number"], input[type="email"], textarea {',
+          '  -webkit-user-select: text !important;',
+          '  -moz-user-select: text !important;',
+          '  -ms-user-select: text !important;',
+          '  user-select: text !important;',
+          '  -webkit-touch-callout: none !important;',
+          '}'
+        ].join('\\n');
+        (document.head || document.documentElement).appendChild(style);
+      }
+    }
+    applySecurityStyles();
+
+    // Pastikan style tetap ada jika Google Form memuat ulang DOM atau bagian halaman baru
+    if (window.MutationObserver) {
+      var observer = new MutationObserver(function() {
+        applySecurityStyles();
+      });
+      if (document.head) {
+        observer.observe(document.head, { childList: true, subtree: true });
+      }
+      if (document.body) {
+        observer.observe(document.body, { childList: true });
+      }
+    }
+
+    // Helper: cek apakah elemen target adalah input / textarea isian siswa
+    function isInputElement(el) {
+      if (!el) return false;
+      var tag = (el.tagName || '').toUpperCase();
+      return tag === 'INPUT' || tag === 'TEXTAREA' || Boolean(el.isContentEditable);
+    }
+
+    // 2. Blokir Context Menu / Klik Kanan / Long-Press Menu pada Soal
     document.addEventListener('contextmenu', function(e) {
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+      if (isInputElement(e.target)) {
         return true;
       }
       e.preventDefault();
-      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'text_search', desc: 'Percobaan context menu / pencarian teks' }));
+      e.stopPropagation();
+      if (window.getSelection) {
+        window.getSelection().removeAllRanges();
+      }
+      window.ReactNativeWebView.postMessage(JSON.stringify({
+        type: 'copy_paste',
+        desc: 'Percobaan penekanan lama (long-press) atau menu teks pada soal'
+      }));
       return false;
     }, true);
 
-    // 2. Blokir Text Selection
-    var style = document.createElement('style');
-    style.innerHTML = '* { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; } input, textarea { -webkit-user-select: text !important; user-select: text !important; }';
-    document.head.appendChild(style);
+    // 3. Blokir Event SelectStart (Mencegah kursor seleksi muncul pada teks soal)
+    document.addEventListener('selectstart', function(e) {
+      if (isInputElement(e.target)) {
+        return true;
+      }
+      e.preventDefault();
+      if (window.getSelection) {
+        window.getSelection().removeAllRanges();
+      }
+      return false;
+    }, true);
 
-    // 3. Blokir Copy, Cut, Paste
+    // 4. Pantau SelectionChange (Jika sistem Android/iOS mencoba membuat rentang seleksi di luar input, langsung reset)
+    document.addEventListener('selectionchange', function() {
+      var active = document.activeElement;
+      if (!isInputElement(active)) {
+        var sel = window.getSelection();
+        if (sel && !sel.isCollapsed) {
+          sel.removeAllRanges();
+        }
+      }
+    }, true);
+
+    // 5. Blokir Drag & Drop Teks / Geser Kursor (dragstart)
+    document.addEventListener('dragstart', function(e) {
+      if (isInputElement(e.target)) {
+        return true;
+      }
+      e.preventDefault();
+      return false;
+    }, true);
+
+    // 6. Pencegahan Penekanan Lama (Touch Long-Press) pada Teks Soal
+    var longPressTimer = null;
+    var touchStartX = 0;
+    var touchStartY = 0;
+    var isScrolling = false;
+
+    document.addEventListener('touchstart', function(e) {
+      if (isInputElement(e.target)) return;
+
+      if (e.touches && e.touches[0]) {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }
+      isScrolling = false;
+
+      clearTimeout(longPressTimer);
+      // 350ms adalah ambang batas waktu penekanan lama sebelum OS memicu magnifier / kursor geser
+      longPressTimer = setTimeout(function() {
+        if (!isScrolling) {
+          if (window.getSelection) {
+            window.getSelection().removeAllRanges();
+          }
+          window.ReactNativeWebView.postMessage(JSON.stringify({
+            type: 'copy_paste',
+            desc: 'Percobaan penekanan lama (long-press) untuk geser kursor atau salin teks soal'
+          }));
+        }
+      }, 350);
+    }, { capture: true, passive: true });
+
+    document.addEventListener('touchmove', function(e) {
+      if (e.touches && e.touches[0]) {
+        var dx = Math.abs(e.touches[0].clientX - touchStartX);
+        var dy = Math.abs(e.touches[0].clientY - touchStartY);
+        // Jika ada pergerakan jari lebih dari 10px, ini adalah aktivitas scroll membaca soal yang sah
+        if (dx > 10 || dy > 10) {
+          isScrolling = true;
+          clearTimeout(longPressTimer);
+        }
+      }
+    }, { capture: true, passive: true });
+
+    document.addEventListener('touchend', function() {
+      clearTimeout(longPressTimer);
+    }, { capture: true, passive: true });
+
+    document.addEventListener('touchcancel', function() {
+      clearTimeout(longPressTimer);
+    }, { capture: true, passive: true });
+
+    // 7. Blokir Copy, Cut, Paste Secara Mutlak
     document.addEventListener('copy', function(e) {
       e.preventDefault();
-      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'copy_paste', desc: 'Percobaan menyalin teks' }));
+      window.ReactNativeWebView.postMessage(JSON.stringify({
+        type: 'copy_paste',
+        desc: 'Percobaan menyalin (copy) teks'
+      }));
       return false;
     }, true);
 
     document.addEventListener('cut', function(e) {
       e.preventDefault();
-      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'copy_paste', desc: 'Percobaan memotong teks' }));
+      window.ReactNativeWebView.postMessage(JSON.stringify({
+        type: 'copy_paste',
+        desc: 'Percobaan memotong (cut) teks'
+      }));
       return false;
     }, true);
 
     document.addEventListener('paste', function(e) {
       e.preventDefault();
-      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'copy_paste', desc: 'Percobaan menempel teks' }));
+      window.ReactNativeWebView.postMessage(JSON.stringify({
+        type: 'copy_paste',
+        desc: 'Percobaan menempel (paste) teks'
+      }));
       return false;
     }, true);
 
-    // 4. Deteksi Submission Google Form
+    // 8. Deteksi Submission Google Form
     var pollTimer = setInterval(function() {
       var bodyText = document.body ? (document.body.innerText || '') : '';
       if (
@@ -98,6 +239,7 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
 
   const webViewRef = useRef(null);
   const overlayTimer = useRef(null);
+  const lastViolationTimeRef = useRef(0);
 
   // Setup Kiosk Mode & Security monitoring
   useEffect(() => {
@@ -188,6 +330,13 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
 
   // Handler saat terjadi pelanggaran
   const handleViolationTriggered = (type, desc) => {
+    // Cooldown 1.5 detik untuk mencegah spam pelanggaran beruntun dari gesture yang sama
+    const now = Date.now();
+    if (now - lastViolationTimeRef.current < 1500) {
+      return;
+    }
+    lastViolationTimeRef.current = now;
+
     setViolationCount((prev) => {
       const nextCount = prev + 1;
       if (nextCount >= maxViolations) {
@@ -366,6 +515,7 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
           <WebView
             ref={webViewRef}
             source={{ uri: getGoogleFormUrl() }}
+            injectedJavaScriptBeforeContentLoaded={INJECTED_SECURITY_JS}
             injectedJavaScript={INJECTED_SECURITY_JS}
             onMessage={handleWebViewMessage}
             onLoadEnd={() => setWebViewLoading(false)}

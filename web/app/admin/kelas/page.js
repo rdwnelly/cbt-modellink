@@ -21,7 +21,8 @@ import {
   MoveRight,
   BookOpen,
   Calendar,
-  Layers
+  Layers,
+  Printer
 } from 'lucide-react';
 import styles from './page.module.css';
 
@@ -1636,6 +1637,14 @@ export default function KelasPage() {
 
             {/* Drawer Footer */}
             <div className={styles.drawerFooter}>
+              <a
+                href={`/guru/kartu-ujian?classId=${activeClass.id}`}
+                className="btn btn--outline btn--sm inline-flex items-center gap-1.5"
+                title="Cetak kartu peserta ujian untuk seluruh siswa di kelas ini"
+              >
+                <Printer className="w-3.5 h-3.5 text-primary-600" />
+                <span>Cetak Kartu Ujian</span>
+              </a>
               <button
                 type="button"
                 className={styles.actionBtn}

@@ -208,6 +208,13 @@ export default function UjianPage() {
       clearTimeout(resizeTimeout);
     });
 
+    // Helper: cek apakah elemen target adalah input / textarea isian
+    const isInputElement = (el) => {
+      if (!el) return false;
+      const tag = (el.tagName || '').toUpperCase();
+      return tag === 'INPUT' || tag === 'TEXTAREA' || Boolean(el.isContentEditable);
+    };
+
     // 5. Copy/Paste Prevention
     const handleCopy = (e) => {
       if (!sessionData?.securityPolicy?.allow_copy_paste) {
@@ -221,33 +228,123 @@ export default function UjianPage() {
         reportViolation('copy_paste', 'Upaya menempel teks');
       }
     };
-    document.addEventListener('copy', handleCopy);
-    document.addEventListener('paste', handlePaste);
-    document.addEventListener('cut', handleCopy);
+    document.addEventListener('copy', handleCopy, true);
+    document.addEventListener('paste', handlePaste, true);
+    document.addEventListener('cut', handleCopy, true);
     handlers.push(() => {
-      document.removeEventListener('copy', handleCopy);
-      document.removeEventListener('paste', handlePaste);
-      document.removeEventListener('cut', handleCopy);
+      document.removeEventListener('copy', handleCopy, true);
+      document.removeEventListener('paste', handlePaste, true);
+      document.removeEventListener('cut', handleCopy, true);
     });
 
-    // 6. Right-click Prevention
+    // 6. Right-click & Context Menu / Long Press Prevention
     const handleContextMenu = (e) => {
-      e.preventDefault();
+      if (isInputElement(e.target)) return;
+      if (!sessionData?.securityPolicy?.allow_copy_paste) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (window.getSelection) {
+          window.getSelection().removeAllRanges();
+        }
+        reportViolation('copy_paste', 'Percobaan penekanan lama (long-press) / menu konteks pada soal');
+      }
     };
-    document.addEventListener('contextmenu', handleContextMenu);
-    handlers.push(() => document.removeEventListener('contextmenu', handleContextMenu));
+    document.addEventListener('contextmenu', handleContextMenu, true);
+    handlers.push(() => document.removeEventListener('contextmenu', handleContextMenu, true));
 
-    // 7. Text Selection Prevention
+    // 7. Text Selection & Cursor Dragging Prevention
     const handleSelectStart = (e) => {
       if (!sessionData?.securityPolicy?.allow_copy_paste) {
-        // Allow selection in iframe for form interaction
-        if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+        if (!isInputElement(e.target)) {
+          e.preventDefault();
+          if (window.getSelection) {
+            window.getSelection().removeAllRanges();
+          }
+        }
+      }
+    };
+    document.addEventListener('selectstart', handleSelectStart, true);
+    handlers.push(() => document.removeEventListener('selectstart', handleSelectStart, true));
+
+    const handleSelectionChange = () => {
+      if (!sessionData?.securityPolicy?.allow_copy_paste) {
+        const active = document.activeElement;
+        if (!isInputElement(active)) {
+          const sel = window.getSelection();
+          if (sel && !sel.isCollapsed) {
+            sel.removeAllRanges();
+          }
+        }
+      }
+    };
+    document.addEventListener('selectionchange', handleSelectionChange, true);
+    handlers.push(() => document.removeEventListener('selectionchange', handleSelectionChange, true));
+
+    const handleDragStart = (e) => {
+      if (!sessionData?.securityPolicy?.allow_copy_paste) {
+        if (!isInputElement(e.target)) {
           e.preventDefault();
         }
       }
     };
-    document.addEventListener('selectstart', handleSelectStart);
-    handlers.push(() => document.removeEventListener('selectstart', handleSelectStart));
+    document.addEventListener('dragstart', handleDragStart, true);
+    handlers.push(() => document.removeEventListener('dragstart', handleDragStart, true));
+
+    // 8. Pencegahan Penekanan Lama (Touch Long-Press untuk geser kursor / salin teks soal)
+    let longPressTimer = null;
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let isScrolling = false;
+
+    const handleTouchStart = (e) => {
+      if (sessionData?.securityPolicy?.allow_copy_paste) return;
+      if (isInputElement(e.target)) return;
+
+      if (e.touches && e.touches[0]) {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }
+      isScrolling = false;
+
+      clearTimeout(longPressTimer);
+      // 350ms adalah ambang batas waktu penekanan lama sebelum OS memicu magnifier / selection handle
+      longPressTimer = setTimeout(() => {
+        if (!isScrolling) {
+          if (window.getSelection) {
+            window.getSelection().removeAllRanges();
+          }
+          reportViolation('copy_paste', 'Percobaan penekanan lama (long-press) untuk geser kursor atau salin teks soal');
+        }
+      }, 350);
+    };
+
+    const handleTouchMove = (e) => {
+      if (e.touches && e.touches[0]) {
+        const dx = Math.abs(e.touches[0].clientX - touchStartX);
+        const dy = Math.abs(e.touches[0].clientY - touchStartY);
+        // Jika jari bergeser lebih dari 10px, ini adalah aktivitas scroll membaca soal yang sah
+        if (dx > 10 || dy > 10) {
+          isScrolling = true;
+          clearTimeout(longPressTimer);
+        }
+      }
+    };
+
+    const handleTouchEnd = () => {
+      clearTimeout(longPressTimer);
+    };
+
+    document.addEventListener('touchstart', handleTouchStart, { capture: true, passive: true });
+    document.addEventListener('touchmove', handleTouchMove, { capture: true, passive: true });
+    document.addEventListener('touchend', handleTouchEnd, { capture: true, passive: true });
+    document.addEventListener('touchcancel', handleTouchEnd, { capture: true, passive: true });
+    handlers.push(() => {
+      clearTimeout(longPressTimer);
+      document.removeEventListener('touchstart', handleTouchStart, true);
+      document.removeEventListener('touchmove', handleTouchMove, true);
+      document.removeEventListener('touchend', handleTouchEnd, true);
+      document.removeEventListener('touchcancel', handleTouchEnd, true);
+    });
 
     // 8. Keyboard Shortcut Prevention
     const handleKeyDown = (e) => {

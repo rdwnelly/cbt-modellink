@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { api } from '../services/api';
-import { THEME, DEFAULT_API_URL } from '../utils/constants';
+import { THEME, DEFAULT_API_URL, generateNomorUjian } from '../utils/constants';
 
 export default function LoginScreen({ onExamJoined }) {
   const [examCode, setExamCode] = useState('');
@@ -77,12 +77,14 @@ export default function LoginScreen({ onExamJoined }) {
     setLoading(true);
     setError('');
 
+    const finalNis = nis.trim() || generateNomorUjian({ studentName: name.trim(), className: studentClass.trim() });
+
     try {
       const data = await api.joinExam({
         examCode,
         name,
         studentClass,
-        nis,
+        nis: finalNis,
       });
 
       if (onExamJoined) {
@@ -90,7 +92,7 @@ export default function LoginScreen({ onExamJoined }) {
           ...data,
           studentName: name.trim(),
           studentClass: studentClass.trim(),
-          studentNis: nis.trim(),
+          studentNis: finalNis,
         });
       }
     } catch (err) {
@@ -203,16 +205,27 @@ export default function LoginScreen({ onExamJoined }) {
             )}
           </View>
 
-          {/* NIS */}
+          {/* Nomor Ujian / NIS */}
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>NOMOR INDUK SISWA (NIS - OPSIONAL)</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <Text style={styles.label}>NOMOR PESERTA UJIAN</Text>
+              <TouchableOpacity
+                onPress={() => {
+                  const gen = generateNomorUjian({ studentName: name.trim(), className: studentClass.trim() });
+                  setNis(gen);
+                }}
+              >
+                <Text style={{ fontSize: 11, color: '#38bdf8', fontWeight: 'bold' }}>
+                  ⚡ Generate Otomatis
+                </Text>
+              </TouchableOpacity>
+            </View>
             <TextInput
-              style={styles.input}
-              placeholder="Nomor Induk Siswa"
+              style={[styles.input, { fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace', letterSpacing: 1 }]}
+              placeholder="Contoh: 09-001-023-4"
               placeholderTextColor="#94a3b8"
               value={nis}
               onChangeText={setNis}
-              keyboardType="numeric"
             />
           </View>
 

@@ -54,7 +54,7 @@ export async function POST(request) {
     if (session.school_id) {
       let classQuery = supabase
         .from('classes')
-        .select('id, name, grade, academic_year')
+        .select('id, name, grade, academic_year, students(id, nis, full_name)')
         .eq('school_id', session.school_id)
         .order('name');
 
@@ -137,7 +137,7 @@ export async function GET(request) {
     if (session.school_id) {
       let classQuery = supabase
         .from('classes')
-        .select('id, name, grade, academic_year')
+        .select('id, name, grade, academic_year, students(id, nis, full_name)')
         .eq('school_id', session.school_id)
         .order('name');
 

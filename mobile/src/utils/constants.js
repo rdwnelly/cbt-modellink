@@ -48,3 +48,42 @@ export const THEME = {
   textSecondary: '#64748b',
   border: '#e2e8f0',
 };
+
+/**
+ * Generate Nomor Peserta Ujian Siswa Otomatis
+ * Format standar: 09-001-023-4
+ */
+export function generateNomorUjian({ studentName = '', className = '', index = null, schoolCode = '001' } = {}) {
+  const rayon = '09';
+
+  let schoolPart = '001';
+  if (schoolCode) {
+    const digits = String(schoolCode).replace(/\D/g, '');
+    if (digits) {
+      schoolPart = digits.padStart(3, '0').slice(-3);
+    }
+  }
+
+  let orderPart = '001';
+  if (typeof index === 'number' && index > 0) {
+    orderPart = String(index).padStart(3, '0').slice(-3);
+  } else if (studentName) {
+    let hash = 0;
+    for (let i = 0; i < studentName.length; i++) {
+      hash = (hash * 31 + studentName.charCodeAt(i)) % 900;
+    }
+    orderPart = String(Math.abs(hash) + 1).padStart(3, '0');
+  } else {
+    orderPart = String(Math.floor(Math.random() * 899) + 100);
+  }
+
+  let checkDigit = '4';
+  if (className) {
+    const numInClass = className.replace(/\D/g, '');
+    if (numInClass) {
+      checkDigit = String((parseInt(numInClass, 10) % 9) || 4);
+    }
+  }
+
+  return `${rayon}-${schoolPart}-${orderPart}-${checkDigit}`;
+}

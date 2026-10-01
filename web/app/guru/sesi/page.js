@@ -40,6 +40,7 @@ import {
   Sparkles,
   Info,
   CheckSquare,
+  Printer,
 } from 'lucide-react';
 import styles from './page.module.css';
 
@@ -940,8 +941,15 @@ Selamat mengerjakan & junjung tinggi kejujuran! 🚀`;
                     )}
                   </div>
 
-                  {/* Secondary Context Actions: Edit, Duplicate, Delete */}
+                  {/* Secondary Context Actions: Edit, Duplicate, Kartu Ujian, Delete */}
                   <div className={styles.cardFooterSecondary}>
+                    <Link
+                      href={`/guru/kartu-ujian?sessionId=${session.id}`}
+                      className="btn btn--ghost btn--sm p-2 text-primary-600"
+                      title="Cetak Kartu Peserta Ujian untuk Sesi Ini"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                    </Link>
                     <button
                       className="btn btn--ghost btn--sm p-2"
                       onClick={() => openEditModal(session)}
