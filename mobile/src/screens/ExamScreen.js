@@ -557,11 +557,33 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
   };
 
   // URL Google Form
+  // URL Google Form: mode embedded + pra-isi identitas siswa (bila guru mengatur tautan pra-isi).
+  // Query dibangun manual karena URLSearchParams di React Native tidak lengkap.
   const getGoogleFormUrl = () => {
     let url = sessionData?.googleFormUrl || '';
     if (!url) return '';
-    if (!url.includes('embedded=true')) {
-      url += (url.includes('?') ? '&' : '?') + 'embedded=true';
+    const params = [];
+    if (!url.includes('embedded=true')) params.push('embedded=true');
+
+    const prefill = sessionData?.securityPolicy?.form_prefill || {};
+    const values = {
+      name: sessionData?.studentName,
+      class: sessionData?.studentClass,
+      nis: sessionData?.studentNis,
+      session: sessionData?.studentSessionId,
+    };
+    let hasPrefill = false;
+    Object.keys(prefill).forEach((field) => {
+      const entryKey = prefill[field];
+      if (/^entry\.\d+$/.test(entryKey) && values[field]) {
+        params.push(`${entryKey}=${encodeURIComponent(String(values[field]))}`);
+        hasPrefill = true;
+      }
+    });
+    if (hasPrefill && !url.includes('usp=pp_url')) params.push('usp=pp_url');
+
+    if (params.length > 0) {
+      url += (url.includes('?') ? '&' : '?') + params.join('&');
     }
     return url;
   };

@@ -25,6 +25,7 @@ import {
   playTimeExpiredSound,
 } from '@/lib/audio';
 import { getOrCreateDeviceId } from '@/lib/utils';
+import { buildPrefilledFormUrl } from '@/lib/googleForm';
 import styles from './page.module.css';
 
 // Interval pengosongan clipboard selama ujian (ms)
@@ -467,6 +468,25 @@ export default function UjianPage() {
     };
   }, [status, copyPasteAllowed]);
 
+  // Deteksi monitor tambahan (Chrome/Edge: window.screen.isExtended). Dicatat sekali per kemunculan.
+  useEffect(() => {
+    if (status !== 'active' || typeof window === 'undefined' || !window.screen) return undefined;
+    let reported = false;
+
+    const checkScreens = () => {
+      if (window.screen.isExtended && !reported) {
+        reported = true;
+        reportViolationRef.current('other', 'Monitor tambahan terdeteksi (layar ganda)');
+      } else if (!window.screen.isExtended) {
+        reported = false;
+      }
+    };
+
+    checkScreens();
+    window.screen.addEventListener?.('change', checkScreens);
+    return () => window.screen.removeEventListener?.('change', checkScreens);
+  }, [status]);
+
   // Listen for real-time status changes (locked by teacher, reset, etc.)
   useEffect(() => {
     if (!sessionId || status === 'loading' || status === 'moved') return;
@@ -891,16 +911,13 @@ export default function UjianPage() {
   }, [offlineQueue, isOnline, sessionId]);
 
   // Determine Google Form URL
-  const getFormUrl = () => {
-    if (sessionData?.googleFormUrl) {
-      let url = sessionData.googleFormUrl;
-      if (!url.includes('embedded=true')) {
-        url += (url.includes('?') ? '&' : '?') + 'embedded=true';
-      }
-      return url;
-    }
-    return '';
-  };
+  // URL Google Form: mode embedded + pra-isi identitas siswa (bila guru mengatur tautan pra-isi)
+  const getFormUrl = () => buildPrefilledFormUrl(sessionData?.googleFormUrl, sessionData?.securityPolicy?.form_prefill, {
+    name: sessionData?.studentName,
+    class: sessionData?.studentClass,
+    nis: sessionData?.studentNis,
+    session: sessionId,
+  });
 
   if (status === 'loading') {
     return (

@@ -10,6 +10,7 @@ import {
   copyToClipboard,
 } from '@/lib/utils';
 import QRCodeModal from '@/components/QRCodeModal';
+import { buildAppsScript, SESSION_QUESTION_TITLE } from '@/lib/googleForm';
 import {
   Plus,
   FileText,
@@ -67,6 +68,130 @@ function formToPolicy(formData) {
     strict_roster: formData.strictRoster,
     require_android: formData.requireAndroid,
   };
+}
+
+const PREFILL_FIELD_LABELS = { name: 'Nama', class: 'Kelas', nis: 'NIS', session: 'ID Sesi' };
+
+// Panel Integrasi Google Form (modal Edit Sesi): pra-isi identitas siswa & deteksi pengiriman form
+function GoogleFormIntegration({ session, formData, setFormData, onSessionUpdated, onToast }) {
+  const [regenerating, setRegenerating] = useState(false);
+  const prefill = session?.security_policy?.form_prefill || {};
+  const secret = session?.security_policy?.webhook_secret || '';
+  const endpoint = typeof window !== 'undefined' ? `${window.location.origin}/api/webhook/form-submit` : '';
+
+  const handleRegenerateSecret = async () => {
+    setRegenerating(true);
+    try {
+      const res = await fetch(`/api/sesi/${session.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ regenerateWebhookSecret: true }),
+      });
+      const data = await res.json();
+      if (res.ok && data.session) {
+        onSessionUpdated(data.session);
+        onToast('success', 'Secret Diperbarui', 'Perbarui juga CBT_SECRET di Apps Script Google Form.');
+      } else {
+        onToast('warning', 'Gagal', data.error || 'Gagal membuat secret.');
+      }
+    } catch {
+      onToast('warning', 'Gagal', 'Terjadi kesalahan jaringan.');
+    } finally {
+      setRegenerating(false);
+    }
+  };
+
+  const handleCopyScript = async () => {
+    const ok = await copyToClipboard(buildAppsScript(endpoint, secret));
+    onToast(ok ? 'success' : 'warning', ok ? 'Disalin' : 'Gagal', ok ? 'Skrip Apps Script disalin.' : 'Salin manual dari kotak skrip.');
+  };
+
+  return (
+    <div style={{
+      padding: 'var(--space-3)',
+      background: 'var(--bg-primary)',
+      borderRadius: 'var(--radius-lg)',
+      border: '1px solid var(--border-default)',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 'var(--space-2)',
+      fontSize: 'var(--text-sm)',
+    }}>
+      <span style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--text-primary)' }}>
+        Integrasi Google Form (opsional)
+      </span>
+
+      <span style={{ fontWeight: 600 }}>1. Pra-isi identitas siswa</span>
+      <span className="form-hint">
+        Di Google Form: menu &#8942; &gt; <em>Dapatkan link pra-isi</em>. Isi pertanyaan nama dengan <code>NAMA</code>,
+        kelas dengan <code>KELAS</code>, nomor ujian dengan <code>NIS</code>, dan pertanyaan &ldquo;{SESSION_QUESTION_TITLE}&rdquo;
+        dengan <code>SESI</code>, lalu salin tautannya ke sini. Nama di jawaban siswa akan otomatis sama dengan data CBT.
+      </span>
+      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+        {Object.entries(PREFILL_FIELD_LABELS).map(([field, label]) => (
+          <span key={field} className={`badge ${prefill[field] ? 'badge--active' : 'badge--draft'}`}>
+            {label}: {prefill[field] ? 'terhubung' : 'belum'}
+          </span>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: '6px' }}>
+        <input
+          type="url"
+          className="form-input"
+          placeholder="https://docs.google.com/forms/d/e/.../viewform?usp=pp_url&entry.123=NAMA..."
+          value={formData.prefillLink}
+          onChange={(e) => setFormData(prev => ({ ...prev, prefillLink: e.target.value, prefillTouched: true }))}
+        />
+        {Object.keys(prefill).length > 0 && (
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            onClick={() => setFormData(prev => ({ ...prev, prefillLink: '', prefillTouched: true, prefillCleared: true }))}
+          >
+            Hapus
+          </button>
+        )}
+      </div>
+      {formData.prefillCleared && !formData.prefillLink && (
+        <span className="form-hint">Pra-isi akan dihapus saat perubahan disimpan.</span>
+      )}
+
+      <span style={{ fontWeight: 600, marginTop: 'var(--space-2)' }}>2. Tandai siswa selesai saat form dikirim (Apps Script)</span>
+      <span className="form-hint">
+        Butuh pra-isi <code>SESI</code> di atas. Di Google Form: menu &#8942; &gt; <em>Apps Script</em>, tempel skrip berikut,
+        lalu tambahkan pemicu <em>onFormSubmit</em> &rarr; &ldquo;Dari formulir&rdquo; &rarr; &ldquo;Saat formulir dikirim&rdquo;.
+      </span>
+      {!prefill.session && (
+        <span className="form-hint" style={{ color: 'var(--warning-700)' }}>
+          Pertanyaan &ldquo;{SESSION_QUESTION_TITLE}&rdquo; belum terhubung, sehingga skrip belum bisa mengenali siswa.
+        </span>
+      )}
+      {secret ? (
+        <>
+          <textarea
+            readOnly
+            className="form-input"
+            rows={5}
+            style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)' }}
+            value={buildAppsScript(endpoint, secret)}
+          />
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <button type="button" className="btn btn--ghost btn--sm inline-flex items-center gap-1.5" onClick={handleCopyScript}>
+              <Copy className="w-4 h-4" />
+              <span>Salin Skrip</span>
+            </button>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={handleRegenerateSecret} disabled={regenerating}>
+              {regenerating ? 'Memproses...' : 'Ganti Secret'}
+            </button>
+          </div>
+        </>
+      ) : (
+        <button type="button" className="btn btn--ghost btn--sm" onClick={handleRegenerateSecret} disabled={regenerating}>
+          {regenerating ? 'Memproses...' : 'Buat Secret Webhook'}
+        </button>
+      )}
+    </div>
+  );
 }
 
 const policyLabelStyle = { display: 'flex', alignItems: 'center', gap: '8px', fontSize: 'var(--text-sm)', cursor: 'pointer' };
@@ -298,6 +423,9 @@ export default function SesiPage() {
       durationMinutes: session.duration_minutes || 60,
       classIds: session.class_ids || [],
       ...policyToForm(session.security_policy || {}),
+      prefillLink: '',
+      prefillTouched: false,
+      prefillCleared: false,
     });
     setFormError('');
     setShowEditModal(true);
@@ -366,6 +494,8 @@ export default function SesiPage() {
           durationMinutes: parseInt(formData.durationMinutes, 10),
           classIds: formData.classIds,
           securityPolicy: formToPolicy(formData),
+          // Hanya kirim bila guru mengubah tautan pra-isi (string kosong = hapus)
+          ...(formData.prefillTouched ? { prefillLink: formData.prefillLink.trim() } : {}),
         }),
       });
 
@@ -1394,6 +1524,18 @@ Selamat mengerjakan & junjung tinggi kejujuran! 🚀`;
 
                   {/* Security Policy Checkboxes */}
                   <SecurityPolicyFields formData={formData} setFormData={setFormData} />
+                  {editingSession && (
+                    <GoogleFormIntegration
+                      session={editingSession}
+                      formData={formData}
+                      setFormData={setFormData}
+                      onToast={addToast}
+                      onSessionUpdated={(updated) => {
+                        setEditingSession(updated);
+                        setSessions(prev => prev.map(s => (s.id === updated.id ? updated : s)));
+                      }}
+                    />
+                  )}
                 </div>
               </div>
               <div className="modal__footer">

@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { requireStaff } from '@/lib/auth';
 import { generateCode } from '@/lib/utils';
 import { sanitizeSecurityPolicy } from '@/lib/policy';
+import { parsePrefillLink, extractGoogleFormId } from '@/lib/googleForm';
 
 // GET: Detail sesi ujian untuk guru / admin di sekolah yang sama
 export async function GET(request, { params }) {
@@ -119,6 +120,57 @@ export async function PUT(request, { params }) {
     }
     if (body.classIds) updateData.class_ids = body.classIds;
 
+    // Tautan pra-isi Google Form → peta entry identitas siswa (string kosong = hapus)
+    if (typeof body.prefillLink === 'string') {
+      const { data: currentForPrefill } = await admin
+        .from('exam_sessions')
+        .select('security_policy, google_form_url')
+        .eq('id', id)
+        .eq('school_id', schoolId)
+        .single();
+
+      const basePolicy = {
+        ...(currentForPrefill?.security_policy || {}),
+        ...(updateData.security_policy || {}),
+      };
+
+      if (!body.prefillLink.trim()) {
+        delete basePolicy.form_prefill;
+      } else {
+        const parsed = parsePrefillLink(body.prefillLink.trim());
+        if (parsed.error) {
+          return NextResponse.json({ error: parsed.error }, { status: 400 });
+        }
+        const sessionFormId = extractGoogleFormId(updateData.google_form_url || currentForPrefill?.google_form_url || '');
+        if (parsed.formId && sessionFormId && parsed.formId !== sessionFormId) {
+          return NextResponse.json(
+            { error: 'Tautan pra-isi berasal dari Google Form yang berbeda dengan URL form sesi ini.' },
+            { status: 400 }
+          );
+        }
+        basePolicy.form_prefill = parsed.mapping;
+      }
+      updateData.security_policy = basePolicy;
+    }
+
+    // Form diganti ke Google Form lain tanpa tautan pra-isi baru → pemetaan entry lama tidak berlaku
+    if (updateData.google_form_url && typeof body.prefillLink !== 'string') {
+      const { data: currentForm } = await admin
+        .from('exam_sessions')
+        .select('security_policy, google_form_url')
+        .eq('id', id)
+        .eq('school_id', schoolId)
+        .single();
+      const policyNow = updateData.security_policy || currentForm?.security_policy || {};
+      if (
+        policyNow.form_prefill &&
+        extractGoogleFormId(updateData.google_form_url) !== extractGoogleFormId(currentForm?.google_form_url || '')
+      ) {
+        updateData.security_policy = { ...policyNow };
+        delete updateData.security_policy.form_prefill;
+      }
+    }
+
     // Buat / ganti secret webhook Apps Script (secret lama langsung tidak berlaku)
     if (body.regenerateWebhookSecret) {
       const { data: currentForSecret } = await admin
@@ -128,8 +180,8 @@ export async function PUT(request, { params }) {
         .eq('school_id', schoolId)
         .single();
       updateData.security_policy = {
-        ...(currentForSecret?.security_policy || {}),
-        ...(updateData.security_policy || {}),
+        // updateData.security_policy (bila ada) sudah berisi kebijakan lama + perubahan di request ini
+        ...(updateData.security_policy || currentForSecret?.security_policy || {}),
         webhook_secret: generateCode(24),
       };
     }

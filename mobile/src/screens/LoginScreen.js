@@ -106,9 +106,10 @@ export default function LoginScreen({ onExamJoined }) {
           ...data,
           // API mengembalikan `sessionId`; seluruh layar ujian & layanan pelanggaran memakai `studentSessionId`
           studentSessionId: data.studentSessionId || data.sessionId,
-          studentName: name.trim(),
-          studentClass: studentClass.trim(),
-          studentNis: finalNis,
+          // Identitas resmi dari server (nama sesuai Manajemen Kelas bila cocok)
+          studentName: data.studentName || name.trim(),
+          studentClass: data.studentClass || studentClass.trim(),
+          studentNis: data.studentNis || finalNis,
         });
       }
     } catch (err) {

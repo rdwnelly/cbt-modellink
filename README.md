@@ -26,7 +26,7 @@ cbt-modellink/
 │   └── android-native/   # Modul Java native untuk Android LockTask
 │
 ├── supabase/             # Konfigurasi Database & Auth
-│   ├── migrations/       # Skema database & RLS (001 – 004, jalankan berurutan)
+│   ├── migrations/       # Skema database & RLS (001 – 005, jalankan berurutan)
 │   ├── seed.sql          # Seed data demo (Sekolah, Kelas, Siswa)
 │   └── config.toml       # Konfigurasi Supabase local CLI
 │
@@ -39,7 +39,7 @@ cbt-modellink/
 ## ⚡ Panduan Menjalankan Proyek
 
 ### 1. Database (Supabase)
-1. Jalankan seluruh file di `supabase/migrations/` **secara berurutan** (`001` → `004`) pada **SQL Editor** dashboard Supabase (atau gunakan Supabase CLI: `supabase db push`). Migrasi `004` wajib untuk keamanan: menutup celah siswa membuka kunci sesinya sendiri dan mengaktifkan pengawasan realtime lintas guru.
+1. Jalankan seluruh file di `supabase/migrations/` **secara berurutan** (`001` → `005`) pada **SQL Editor** dashboard Supabase (atau gunakan Supabase CLI: `supabase db push`). Migrasi `004` wajib untuk keamanan: menutup celah siswa membuka kunci sesinya sendiri dan mengaktifkan pengawasan realtime lintas guru. Migrasi `005` wajib untuk fitur "satu sesi per siswa" (siswa terkunci tidak bisa reset dengan masuk ulang).
 2. Masukkan data awal dengan menjalankan script `supabase/seed.sql`.
 3. Aktifkan **Anonymous Sign-Ins** di Supabase Dashboard: `Authentication > Providers > Anonymous Sign-Ins`.
 4. Aktifkan **Realtime** untuk tabel `student_sessions`, `violations`, dan `exam_sessions`.
@@ -101,3 +101,11 @@ npx expo start
 4. **Live Dashboard Real-time**: Guru memantau kehadiran siswa, status aktif/terkunci, dan notifikasi pelanggaran secara langsung tanpa memuat ulang halaman.
 5. **Sistem Token Dinamis**: Guru dapat membuat token 8-karakter dengan masa berlaku untuk membuka kunci siswa yang terblokir atau mengizinkan keluar lebih awal.
 6. **Antrean Pelanggaran Offline**: Jika koneksi internet siswa terputus, data pelanggaran disimpan di penyimpanan lokal dan disinkronkan otomatis saat kembali online.
+7. **Satu Sesi per Siswa**: Siswa yang masuk ulang melanjutkan sesi lama (status & pelanggaran tetap). Membuka akun di perangkat lain menghentikan perangkat lama dan tercatat sebagai pelanggaran.
+8. **Deteksi Siswa Terputus**: Dashboard menandai siswa yang tidak mengirim heartbeat > 45 detik (offline / skrip pemantau dimatikan).
+9. **Kebijakan per Sesi**: batas terlambat masuk, roster ketat (hanya siswa terdaftar), wajib aplikasi Android, dan token Izin Salin-Tempel individual.
+10. **Integrasi Google Form**: pra-isi identitas siswa ke form, serta penanda "Selesai" otomatis lewat Apps Script (`docs/apps-script-form-submit.gs`, atur di Edit Sesi > Integrasi Google Form).
+
+### Pengaturan Opsional
+- **Cloudflare Turnstile** (anti-bot di halaman masuk web): isi `NEXT_PUBLIC_TURNSTILE_SITE_KEY` dan `TURNSTILE_SECRET_KEY` di `.env.local`.
+- **Versi minimum aplikasi Android** dan **tautan unduh aplikasi**: Pengaturan > Sistem.

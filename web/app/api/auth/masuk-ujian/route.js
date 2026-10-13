@@ -188,6 +188,9 @@ async function resumeSession(supabase, { examSession, existing, deviceId, device
   return sessionResponse(examSession, { ...updated, status }, credentials, {
     resumed: true,
     deviceChanged,
+    studentName: existing.student_name || studentName,
+    studentClass: existing.student_class || studentClass,
+    studentNis: existing.student_nis || '',
   });
 }
 
@@ -330,7 +333,7 @@ export async function POST(request) {
       : `n:${normalizeName(studentName)}|${normalizeClass(studentClass)}`;
 
     // 3. Satu sesi per siswa per ujian: lanjutkan sesi yang sudah ada
-    const sessionColumns = 'id, status, student_auth_id, device_info';
+    const sessionColumns = 'id, status, student_auth_id, device_info, student_name, student_class, student_nis';
     let { data: existing } = await supabase
       .from('student_sessions')
       .select(sessionColumns)
@@ -460,7 +463,12 @@ export async function POST(request) {
       }
     }
 
-    return sessionResponse(examSession, studentSession, credentials, { resumed: false });
+    return sessionResponse(examSession, studentSession, credentials, {
+      resumed: false,
+      studentName,
+      studentClass,
+      studentNis,
+    });
   } catch (err) {
     console.error('Masuk ujian error:', err);
     return NextResponse.json(
