@@ -1,23 +1,19 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import {
+  VALID_VIOLATION_TYPES as VALID_TYPES,
+  VALID_DEVICES,
+  cleanDescription,
+  recordViolation,
+} from '@/lib/violations';
 
-const VALID_TYPES = [
-  'tab_switch', 'app_switch', 'exit_fullscreen',
-  'split_screen', 'copy_paste', 'text_search',
-  'screen_capture', 'window_resize', 'other',
-];
-const VALID_DEVICES = ['web', 'android', 'ios'];
 const MAX_BATCH_SIZE = 200;
-
-function cleanDescription(description) {
-  return description ? String(description).slice(0, 500) : null;
-}
 
 // POST: Catat pelanggaran baru
 export async function POST(request) {
   try {
     const body = await request.json();
-    const { studentSessionId, examSessionId, type, description, deviceType } = body;
+    const { studentSessionId, examSessionId, type, description, deviceType, deviceId } = body;
 
     if (!studentSessionId || !type) {
       return NextResponse.json(
@@ -38,7 +34,7 @@ export async function POST(request) {
     // Pastikan sesi siswa valid; exam_session_id selalu diambil dari database, bukan dari klien
     const { data: ownerSession } = await supabase
       .from('student_sessions')
-      .select('id, exam_session_id, status')
+      .select('id, exam_session_id, status, device_info')
       .eq('id', studentSessionId)
       .maybeSingle();
 
@@ -51,65 +47,30 @@ export async function POST(request) {
       return NextResponse.json({ violation: null, locked: false });
     }
 
-    // Insert pelanggaran
-    const { data: violation, error } = await supabase
-      .from('violations')
-      .insert({
-        student_session_id: studentSessionId,
-        exam_session_id: ownerSession.exam_session_id,
-        type,
-        description: cleanDescription(description),
-        device_type: VALID_DEVICES.includes(deviceType) ? deviceType : 'web',
-        timestamp: new Date().toISOString(),
-        synced: true,
-      })
-      .select()
-      .single();
+    // Laporan dari perangkat lama (sesi sudah dipindah ke perangkat lain) diabaikan
+    const boundDeviceId = ownerSession.device_info?.device_id;
+    if (deviceId && boundDeviceId && deviceId !== boundDeviceId) {
+      return NextResponse.json({ violation: null, locked: false, deviceMismatch: true });
+    }
 
-    if (error) {
-      console.error('Insert violation error:', error);
+    const result = await recordViolation(supabase, {
+      studentSessionId,
+      examSessionId: ownerSession.exam_session_id,
+      type,
+      description,
+      deviceType,
+    });
+
+    if (result.error) {
+      console.error('Insert violation error:', result.error);
       return NextResponse.json({ error: 'Gagal mencatat pelanggaran.' }, { status: 500 });
     }
 
-    // Update last_seen_at di student_sessions
-    await supabase
-      .from('student_sessions')
-      .update({ last_seen_at: new Date().toISOString() })
-      .eq('id', studentSessionId);
-
-    // Cek apakah sudah melebihi batas pelanggaran
-    const { data: studentSession } = await supabase
-      .from('student_sessions')
-      .select('violation_count, exam_session_id')
-      .eq('id', studentSessionId)
-      .single();
-
-    if (studentSession) {
-      const { data: examSession } = await supabase
-        .from('exam_sessions')
-        .select('security_policy')
-        .eq('id', studentSession.exam_session_id)
-        .single();
-
-      const maxViolations = examSession?.security_policy?.max_violations || 5;
-      const autoLock = examSession?.security_policy?.auto_lock_on_limit ?? true;
-
-      if (autoLock && studentSession.violation_count >= maxViolations) {
-        // Auto-lock siswa
-        await supabase
-          .from('student_sessions')
-          .update({ status: 'locked' })
-          .eq('id', studentSessionId);
-
-        return NextResponse.json({
-          violation,
-          locked: true,
-          message: `Sesi dikunci: telah mencapai batas ${maxViolations} pelanggaran.`,
-        });
-      }
-    }
-
-    return NextResponse.json({ violation, locked: false });
+    return NextResponse.json({
+      violation: result.violation,
+      locked: result.locked,
+      ...(result.locked ? { message: `Sesi dikunci: telah mencapai batas ${result.maxViolations} pelanggaran.` } : {}),
+    });
   } catch (err) {
     console.error('Violation error:', err);
     return NextResponse.json({ error: 'Terjadi kesalahan server.' }, { status: 500 });

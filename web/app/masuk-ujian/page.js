@@ -17,7 +17,7 @@ import {
   UserCheck,
   IdCard,
 } from 'lucide-react';
-import { generateNomorUjian } from '@/lib/utils';
+import { generateNomorUjian, getOrCreateDeviceId } from '@/lib/utils';
 import QRScannerModal from '@/components/QRScannerModal';
 import styles from '../login/page.module.css';
 
@@ -210,6 +210,9 @@ function MasukUjianContent() {
           studentClass: kelas.trim(),
           studentNis: finalNomorUjian,
           nomorUjian: finalNomorUjian,
+          // Siswa yang dipilih dari daftar kelas resmi → identitas stabil di server
+          studentId: matchedStudent?.id || undefined,
+          deviceId: getOrCreateDeviceId(),
         }),
       });
 

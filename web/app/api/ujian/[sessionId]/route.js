@@ -49,6 +49,13 @@ export async function GET(request, { params }) {
     }
 
     const examSession = studentSession.exam_sessions;
+
+    // Sesi hanya aktif di perangkat terakhir yang masuk; perangkat lama diberi tahu lewat polling ini
+    const { searchParams } = new URL(request.url);
+    const deviceId = searchParams.get('deviceId');
+    const boundDeviceId = studentSession.device_info?.device_id;
+    const deviceMismatch = Boolean(deviceId && boundDeviceId && deviceId !== boundDeviceId);
+
     const baseDuration = examSession?.duration_minutes || 60;
     const extraMinutes = parseInt(studentSession.device_info?.extra_time_minutes, 10) || 0;
     const totalDurationMinutes = baseDuration + extraMinutes;
@@ -72,6 +79,7 @@ export async function GET(request, { params }) {
       startTime: examSession?.start_time || studentSession.joined_at || studentSession.created_at || new Date().toISOString(),
       joinedAt: studentSession.joined_at || studentSession.created_at || new Date().toISOString(),
       serverTime: new Date().toISOString(),
+      deviceMismatch,
     });
   } catch (err) {
     console.error('Get student exam session error:', err);

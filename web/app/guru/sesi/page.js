@@ -44,6 +44,77 @@ import {
 } from 'lucide-react';
 import styles from './page.module.css';
 
+// Konversi security_policy (DB) <-> state form. Kunci lain di security_policy dipertahankan server.
+function policyToForm(policy = {}) {
+  return {
+    maxViolations: policy.max_violations ?? 5,
+    allowCopyPaste: policy.allow_copy_paste ?? false,
+    autoLockOnLimit: policy.auto_lock_on_limit ?? true,
+    lateEntryAllowed: policy.late_entry_allowed ?? false,
+    lateEntryGraceMinutes: policy.late_entry_grace_minutes ?? 15,
+  };
+}
+
+function formToPolicy(formData) {
+  return {
+    max_violations: parseInt(formData.maxViolations, 10),
+    allow_copy_paste: formData.allowCopyPaste,
+    auto_lock_on_limit: formData.autoLockOnLimit,
+    late_entry_allowed: formData.lateEntryAllowed,
+    late_entry_grace_minutes: Math.max(0, Math.min(240, parseInt(formData.lateEntryGraceMinutes, 10) || 0)),
+  };
+}
+
+const policyLabelStyle = { display: 'flex', alignItems: 'center', gap: '8px', fontSize: 'var(--text-sm)', cursor: 'pointer' };
+
+// Kotak kebijakan keamanan yang dipakai modal Buat & Edit Sesi
+function SecurityPolicyFields({ formData, setFormData }) {
+  const toggle = (key) => (e) => setFormData(prev => ({ ...prev, [key]: e.target.checked }));
+
+  return (
+    <div style={{
+      padding: 'var(--space-3)',
+      background: 'var(--bg-primary)',
+      borderRadius: 'var(--radius-lg)',
+      border: '1px solid var(--border-default)',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 'var(--space-2)'
+    }}>
+      <span style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--text-primary)' }}>
+        Kebijakan Keamanan & Anti-Curang
+      </span>
+      <label style={policyLabelStyle}>
+        <input type="checkbox" checked={formData.autoLockOnLimit} onChange={toggle('autoLockOnLimit')} />
+        <span>Kunci ujian otomatis saat pelanggaran mencapai batas</span>
+      </label>
+      <label style={policyLabelStyle}>
+        <input type="checkbox" checked={formData.allowCopyPaste} onChange={toggle('allowCopyPaste')} />
+        <span>Izinkan salin-tempel teks (Copy-Paste)</span>
+      </label>
+      <label style={policyLabelStyle}>
+        <input type="checkbox" checked={formData.lateEntryAllowed} onChange={toggle('lateEntryAllowed')} />
+        <span>Izinkan siswa terlambat masuk kapan saja saat ujian berjalan</span>
+      </label>
+      {!formData.lateEntryAllowed && (
+        <label style={{ ...policyLabelStyle, paddingLeft: '24px', cursor: 'default' }}>
+          <span>Batas masuk</span>
+          <input
+            type="number"
+            min={0}
+            max={240}
+            className="form-input"
+            style={{ width: '80px', padding: '4px 8px' }}
+            value={formData.lateEntryGraceMinutes}
+            onChange={(e) => setFormData(prev => ({ ...prev, lateEntryGraceMinutes: e.target.value }))}
+          />
+          <span>menit setelah ujian dimulai (siswa yang sudah masuk tetap bisa melanjutkan)</span>
+        </label>
+      )}
+    </div>
+  );
+}
+
 export default function SesiPage() {
   const [sessions, setSessions] = useState([]);
   const [classes, setClasses] = useState([]);
@@ -76,10 +147,7 @@ export default function SesiPage() {
     googleFormUrl: '',
     durationMinutes: 60,
     classIds: [],
-    maxViolations: 5,
-    allowCopyPaste: false,
-    autoLockOnLimit: true,
-    lateEntryAllowed: false,
+    ...policyToForm(),
   };
   const [formData, setFormData] = useState(initialForm);
   const [submitting, setSubmitting] = useState(false);
@@ -217,10 +285,7 @@ export default function SesiPage() {
       googleFormUrl: session.google_form_url || '',
       durationMinutes: session.duration_minutes || 60,
       classIds: session.class_ids || [],
-      maxViolations: session.security_policy?.max_violations ?? 5,
-      allowCopyPaste: session.security_policy?.allow_copy_paste ?? false,
-      autoLockOnLimit: session.security_policy?.auto_lock_on_limit ?? true,
-      lateEntryAllowed: session.security_policy?.late_entry_allowed ?? false,
+      ...policyToForm(session.security_policy || {}),
     });
     setFormError('');
     setShowEditModal(true);
@@ -247,12 +312,7 @@ export default function SesiPage() {
           googleFormUrl: formData.googleFormUrl.trim(),
           durationMinutes: parseInt(formData.durationMinutes, 10),
           classIds: formData.classIds,
-          securityPolicy: {
-            max_violations: parseInt(formData.maxViolations, 10),
-            allow_copy_paste: formData.allowCopyPaste,
-            auto_lock_on_limit: formData.autoLockOnLimit,
-            late_entry_allowed: formData.lateEntryAllowed,
-          },
+          securityPolicy: formToPolicy(formData),
         }),
       });
 
@@ -293,12 +353,7 @@ export default function SesiPage() {
           googleFormUrl: formData.googleFormUrl.trim(),
           durationMinutes: parseInt(formData.durationMinutes, 10),
           classIds: formData.classIds,
-          securityPolicy: {
-            max_violations: parseInt(formData.maxViolations, 10),
-            allow_copy_paste: formData.allowCopyPaste,
-            auto_lock_on_limit: formData.autoLockOnLimit,
-            late_entry_allowed: formData.lateEntryAllowed,
-          },
+          securityPolicy: formToPolicy(formData),
         }),
       });
 
@@ -1147,43 +1202,7 @@ Selamat mengerjakan & junjung tinggi kejujuran! 🚀`;
                   </div>
 
                   {/* Security Policy Checkboxes */}
-                  <div style={{
-                    padding: 'var(--space-3)',
-                    background: 'var(--bg-primary)',
-                    borderRadius: 'var(--radius-lg)',
-                    border: '1px solid var(--border-default)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 'var(--space-2)'
-                  }}>
-                    <span style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      Kebijakan Keamanan & Anti-Curang
-                    </span>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 'var(--text-sm)', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={formData.autoLockOnLimit}
-                        onChange={(e) => setFormData(prev => ({ ...prev, autoLockOnLimit: e.target.checked }))}
-                      />
-                      <span>Kunci ujian otomatis saat pelanggaran mencapai batas</span>
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 'var(--text-sm)', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={formData.allowCopyPaste}
-                        onChange={(e) => setFormData(prev => ({ ...prev, allowCopyPaste: e.target.checked }))}
-                      />
-                      <span>Izinkan salin-tempel teks (Copy-Paste)</span>
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 'var(--text-sm)', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={formData.lateEntryAllowed}
-                        onChange={(e) => setFormData(prev => ({ ...prev, lateEntryAllowed: e.target.checked }))}
-                      />
-                      <span>Izinkan siswa terlambat masuk saat ujian sudah berjalan</span>
-                    </label>
-                  </div>
+                  <SecurityPolicyFields formData={formData} setFormData={setFormData} />
                 </div>
               </div>
               <div className="modal__footer">
@@ -1362,43 +1381,7 @@ Selamat mengerjakan & junjung tinggi kejujuran! 🚀`;
                   </div>
 
                   {/* Security Policy Checkboxes */}
-                  <div style={{
-                    padding: 'var(--space-3)',
-                    background: 'var(--bg-primary)',
-                    borderRadius: 'var(--radius-lg)',
-                    border: '1px solid var(--border-default)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 'var(--space-2)'
-                  }}>
-                    <span style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      Kebijakan Keamanan & Anti-Curang
-                    </span>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 'var(--text-sm)', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={formData.autoLockOnLimit}
-                        onChange={(e) => setFormData(prev => ({ ...prev, autoLockOnLimit: e.target.checked }))}
-                      />
-                      <span>Kunci ujian otomatis saat batas pelanggaran tercapai</span>
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 'var(--text-sm)', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={formData.allowCopyPaste}
-                        onChange={(e) => setFormData(prev => ({ ...prev, allowCopyPaste: e.target.checked }))}
-                      />
-                      <span>Izinkan salin-tempel teks (Copy-Paste)</span>
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 'var(--text-sm)', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={formData.lateEntryAllowed}
-                        onChange={(e) => setFormData(prev => ({ ...prev, lateEntryAllowed: e.target.checked }))}
-                      />
-                      <span>Izinkan siswa terlambat masuk saat ujian berjalan</span>
-                    </label>
-                  </div>
+                  <SecurityPolicyFields formData={formData} setFormData={setFormData} />
                 </div>
               </div>
               <div className="modal__footer">

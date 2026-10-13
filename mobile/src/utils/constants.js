@@ -9,6 +9,7 @@ export const STORAGE_KEYS = {
   API_URL: '@cbt_api_url',
   SESSION_DATA: '@cbt_session_data',
   OFFLINE_VIOLATIONS: '@cbt_offline_violations',
+  DEVICE_ID: '@cbt_device_id',
 };
 
 export const VIOLATION_TYPES = {

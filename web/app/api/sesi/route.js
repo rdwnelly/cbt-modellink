@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireStaff } from '@/lib/auth';
 import { generateCode } from '@/lib/utils';
+import { DEFAULT_SESSION_POLICY, sanitizeSecurityPolicy } from '@/lib/policy';
 
 // GET: Daftar sesi ujian untuk seluruh guru & admin di sekolah yang sama
 export async function GET(request) {
@@ -89,11 +90,9 @@ export async function POST(request) {
         exam_code: examCode,
         class_ids: classIds || [],
         duration_minutes: durationMinutes || 60,
-        security_policy: securityPolicy || {
-          max_violations: 5,
-          allow_copy_paste: false,
-          auto_lock_on_limit: true,
-          late_entry_allowed: false,
+        security_policy: {
+          ...DEFAULT_SESSION_POLICY,
+          ...sanitizeSecurityPolicy(securityPolicy),
         },
         status: 'draft',
       })

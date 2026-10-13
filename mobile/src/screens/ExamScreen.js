@@ -240,7 +240,9 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
   const [maxViolations, setMaxViolations] = useState(
     sessionData?.securityPolicy?.max_violations || 5
   );
-  const [isLocked, setIsLocked] = useState(false);
+  // Sesi yang dilanjutkan dalam keadaan terkunci tetap terkunci
+  const [isLocked, setIsLocked] = useState(sessionData?.status === 'locked');
+  const [isMoved, setIsMoved] = useState(false);
   const [activeViolation, setActiveViolation] = useState(null);
   const [showExitModal, setShowExitModal] = useState(false);
   const [webViewLoading, setWebViewLoading] = useState(true);
@@ -416,9 +418,42 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
     }
   };
 
+  // Sinkronisasi status dari server tiap 8 detik: buka kunci dari dashboard guru,
+  // penyelesaian oleh guru, dan sesi yang dilanjutkan di perangkat lain
+  useEffect(() => {
+    if (isMoved || !sessionData?.studentSessionId) return undefined;
+
+    const interval = setInterval(async () => {
+      try {
+        const data = await api.getSessionStatus(sessionData.studentSessionId);
+
+        if (data.deviceMismatch) {
+          setIsMoved(true);
+          violationService.stopMonitoring();
+          kiosk.disableKioskMode();
+          return;
+        }
+
+        if (data.status === 'completed') {
+          handleCompleteExam();
+          return;
+        }
+
+        setIsLocked(data.status === 'locked');
+        if (typeof data.violationCount === 'number') {
+          setViolationCount(data.violationCount);
+        }
+      } catch (e) {
+        // Jaringan bermasalah: coba lagi di interval berikutnya
+      }
+    }, 8000);
+
+    return () => clearInterval(interval);
+  }, [isMoved, sessionData?.studentSessionId]);
+
   // Countdown timer effect
   useEffect(() => {
-    if (isLocked) return;
+    if (isLocked || isMoved) return;
 
     const timer = setInterval(() => {
       setRemainingSeconds((prev) => {
@@ -433,7 +468,7 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [isLocked]);
+  }, [isLocked, isMoved]);
 
   const formatTimer = (secs) => {
     if (!secs && secs !== 0) return '--:--';
@@ -625,6 +660,20 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
                 Menunggu guru mereset dari Dashboard...
               </Text>
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Sesi dipindahkan ke perangkat lain */}
+      <Modal visible={isMoved} transparent={false} animationType="fade">
+        <View style={styles.lockedContainer}>
+          <View style={styles.lockedCard}>
+            <Text style={styles.lockedIcon}>📵</Text>
+            <Text style={styles.lockedTitle}>Sesi Dipindahkan</Text>
+            <Text style={styles.lockedDesc}>
+              Akun ujian Anda baru saja dibuka di perangkat lain, sehingga ujian di perangkat ini dihentikan.
+              Kejadian ini tercatat di dashboard guru pengawas.
+            </Text>
           </View>
         </View>
       </Modal>

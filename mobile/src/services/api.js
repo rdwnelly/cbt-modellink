@@ -18,6 +18,36 @@ class ApiService {
     }
   }
 
+  // ID acak perangkat untuk mengikat sesi ujian ke satu perangkat (bukan rahasia)
+  async getDeviceId() {
+    if (this.deviceId) return this.deviceId;
+    try {
+      let id = await AsyncStorage.getItem(STORAGE_KEYS.DEVICE_ID);
+      if (!id) {
+        id = `and-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+        await AsyncStorage.setItem(STORAGE_KEYS.DEVICE_ID, id);
+      }
+      this.deviceId = id;
+      return id;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  // Status sesi siswa terkini (terkunci/dibuka guru, selesai, atau dipindah ke perangkat lain)
+  async getSessionStatus(studentSessionId) {
+    const base = await this.getBaseUrl();
+    const deviceId = await this.getDeviceId();
+    const res = await fetch(
+      `${base}/api/ujian/${encodeURIComponent(studentSessionId)}?deviceId=${encodeURIComponent(deviceId)}`
+    );
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || 'Gagal memuat status sesi');
+    }
+    return data;
+  }
+
   async getBaseUrl() {
     const stored = await AsyncStorage.getItem(STORAGE_KEYS.API_URL);
     return stored || this.baseUrl;
@@ -58,6 +88,7 @@ class ApiService {
   // 2. Masuk ujian siswa
   async joinExam({ examCode, name, studentClass, nis }) {
     const base = await this.getBaseUrl();
+    const deviceId = await this.getDeviceId();
     const res = await fetch(`${base}/api/auth/masuk-ujian`, {
       method: 'POST',
       headers: {
@@ -71,6 +102,7 @@ class ApiService {
         nis: nis ? nis.trim() : null,
         studentNis: nis ? nis.trim() : null,
         deviceType: 'android',
+        deviceId,
       }),
     });
 
@@ -84,6 +116,7 @@ class ApiService {
   // 3. Laporkan pelanggaran ke server
   async reportViolation({ studentSessionId, examSessionId, type, description }) {
     const base = await this.getBaseUrl();
+    const deviceId = await this.getDeviceId();
     const res = await fetch(`${base}/api/pelanggaran`, {
       method: 'POST',
       headers: {
@@ -95,6 +128,7 @@ class ApiService {
         type,
         description,
         deviceType: 'android',
+        deviceId,
       }),
     });
 

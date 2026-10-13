@@ -23,6 +23,7 @@ import {
   playTimeWarningSound,
   playTimeExpiredSound,
 } from '@/lib/audio';
+import { getOrCreateDeviceId } from '@/lib/utils';
 import styles from './page.module.css';
 
 // Interval pengosongan clipboard selama ujian (ms)
@@ -45,7 +46,9 @@ export default function UjianPage() {
 
   // Data sesi dari cache lokal untuk render cepat; data resmi tetap diambil dari server
   const [sessionData, setSessionData] = useState(() => readStoredJson(`exam_session_${sessionId}`));
-  const [status, setStatus] = useState('loading'); // loading, active, locked, completed, error
+  const [status, setStatus] = useState('loading'); // loading, active, locked, completed, error, moved
+  // ID perangkat untuk mendeteksi sesi yang dilanjutkan di perangkat lain
+  const [deviceId] = useState(() => getOrCreateDeviceId());
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [warning, setWarning] = useState(null);
   const [violationCount, setViolationCount] = useState(0);
@@ -462,7 +465,7 @@ export default function UjianPage() {
 
   // Listen for real-time status changes (locked by teacher, reset, etc.)
   useEffect(() => {
-    if (!sessionId || status === 'loading') return;
+    if (!sessionId || status === 'loading' || status === 'moved') return;
 
     const supabase = createClient();
     const channel = supabase
@@ -499,8 +502,13 @@ export default function UjianPage() {
       const localData = readStoredJson(`exam_session_${sessionId}`);
 
       // 2. Selalu fetch dari API server untuk data resmi terkini
-      const res = await fetch(`/api/ujian/${sessionId}`);
+      const res = await fetch(`/api/ujian/${sessionId}?deviceId=${encodeURIComponent(deviceId)}`);
       const data = await res.json();
+
+      if (res.ok && data.deviceMismatch) {
+        setStatus('moved');
+        return;
+      }
 
       if (!res.ok) {
         if (!localData) {
@@ -558,13 +566,19 @@ export default function UjianPage() {
 
   // Heartbeat & status sync interval (fallback jika realtime socket bermasalah di jaringan sekolah)
   useEffect(() => {
-    if (!sessionId || status === 'loading' || status === 'error' || status === 'completed') return;
+    if (!sessionId || ['loading', 'error', 'completed', 'moved'].includes(status)) return;
 
     const intervalId = setInterval(async () => {
       try {
-        const res = await fetch(`/api/ujian/${sessionId}`);
+        const res = await fetch(`/api/ujian/${sessionId}?deviceId=${encodeURIComponent(deviceId)}`);
         if (!res.ok) return;
         const data = await res.json();
+
+        // Siswa masuk lagi dari perangkat lain → hentikan ujian di perangkat ini
+        if (data.deviceMismatch) {
+          setStatus('moved');
+          return;
+        }
 
         if (data.status === 'locked' && status !== 'locked') {
           setStatus('locked');
@@ -607,7 +621,7 @@ export default function UjianPage() {
     }, 8000);
 
     return () => clearInterval(intervalId);
-  }, [sessionId, status]);
+  }, [sessionId, status, deviceId]);
 
   // ⏱️ Live Countdown Timer (1 detik)
   useEffect(() => {
@@ -708,6 +722,7 @@ export default function UjianPage() {
       type,
       description,
       deviceType: 'web',
+      deviceId,
     };
 
     if (!isOnline) {
@@ -731,7 +746,7 @@ export default function UjianPage() {
       // Queue for retry
       setOfflineQueue(prev => [...prev, { ...violationData, timestamp: new Date().toISOString() }]);
     }
-  }, [sessionId, sessionData, isOnline, maxViolations]);
+  }, [sessionId, sessionData, isOnline, maxViolations, deviceId]);
 
   const syncOfflineQueue = async () => {
     const queued = offlineQueue;
@@ -874,6 +889,21 @@ export default function UjianPage() {
       <div className={styles.loadingScreen}>
         <div className="spinner spinner--xl"></div>
         <p className={styles.loadingText}>Mempersiapkan ujian...</p>
+      </div>
+    );
+  }
+
+  if (status === 'moved') {
+    return (
+      <div className={styles.errorScreen}>
+        <div className={styles.errorIcon}>
+          <AlertTriangle className="w-12 h-12 text-amber-500 mx-auto" />
+        </div>
+        <h2>Sesi Dipindahkan ke Perangkat Lain</h2>
+        <p>
+          Akun ujian Anda baru saja dibuka di perangkat lain, sehingga ujian di perangkat ini dihentikan.
+          Kejadian ini tercatat di dashboard guru pengawas.
+        </p>
       </div>
     );
   }

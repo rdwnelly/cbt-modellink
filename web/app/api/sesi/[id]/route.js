@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireStaff } from '@/lib/auth';
 import { generateCode } from '@/lib/utils';
+import { sanitizeSecurityPolicy } from '@/lib/policy';
 
 // GET: Detail sesi ujian untuk guru / admin di sekolah yang sama
 export async function GET(request, { params }) {
@@ -103,7 +104,19 @@ export async function PUT(request, { params }) {
       }
       updateData.duration_minutes = duration;
     }
-    if (body.securityPolicy) updateData.security_policy = body.securityPolicy;
+    if (body.securityPolicy) {
+      // Gabungkan dengan kebijakan lama agar kunci yang dikelola server (secret webhook, prefill) tidak terhapus
+      const { data: currentPolicy } = await admin
+        .from('exam_sessions')
+        .select('security_policy')
+        .eq('id', id)
+        .eq('school_id', schoolId)
+        .single();
+      updateData.security_policy = {
+        ...(currentPolicy?.security_policy || {}),
+        ...sanitizeSecurityPolicy(body.securityPolicy),
+      };
+    }
     if (body.classIds) updateData.class_ids = body.classIds;
     if (body.regenerateCode) updateData.exam_code = generateCode(6);
 

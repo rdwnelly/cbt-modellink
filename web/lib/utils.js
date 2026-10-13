@@ -238,3 +238,23 @@ export function generateNomorUjian({ studentName = '', className = '', index = n
   return `${rayon}-${schoolPart}-${orderPart}-${checkDigit}`;
 }
 
+
+/**
+ * ID acak perangkat/browser (disimpan di localStorage) untuk mengikat sesi ujian ke satu perangkat.
+ * Bukan rahasia: hanya dipakai untuk mendeteksi sesi yang dibuka di perangkat lain.
+ */
+export function getOrCreateDeviceId() {
+  if (typeof window === 'undefined') return '';
+  try {
+    let id = localStorage.getItem('cbt_device_id');
+    if (!id) {
+      id = globalThis.crypto?.randomUUID
+        ? globalThis.crypto.randomUUID()
+        : `${Date.now().toString(36)}-${generateCode(12)}`;
+      localStorage.setItem('cbt_device_id', id);
+    }
+    return id;
+  } catch {
+    return '';
+  }
+}
