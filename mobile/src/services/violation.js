@@ -13,12 +13,14 @@ class ViolationService {
     this.screenshotSubscription = null;
     this.currentAppState = AppState.currentState;
     this.isListening = false;
+    this.lastViolationAt = 0;
   }
 
-  startMonitoring({ studentSessionId, examSessionId, onViolation }) {
+  startMonitoring({ studentSessionId, examSessionId, onViolation, onLocked }) {
     this.studentSessionId = studentSessionId;
     this.examSessionId = examSessionId;
     this.onViolationCallback = onViolation;
+    this.onLockedCallback = onLocked;
     this.isListening = true;
 
     // 1. Monitor AppState (Pindah aplikasi / Split screen / Background)
@@ -66,6 +68,11 @@ class ViolationService {
   async triggerViolation(type, description) {
     if (!this.isListening || !this.studentSessionId) return;
 
+    // Cooldown 1.5 detik: satu gesture (misal long-press) bisa memicu beberapa event beruntun
+    const now = Date.now();
+    if (now - this.lastViolationAt < 1500) return;
+    this.lastViolationAt = now;
+
     // Panggil callback lokal untuk update UI / audio / overlay
     if (this.onViolationCallback) {
       this.onViolationCallback(type, description);
@@ -73,12 +80,16 @@ class ViolationService {
 
     // Kirim ke backend
     try {
-      await api.reportViolation({
+      const result = await api.reportViolation({
         studentSessionId: this.studentSessionId,
         examSessionId: this.examSessionId,
         type,
         description,
       });
+      // Server adalah sumber kebenaran untuk penguncian otomatis
+      if (result?.locked && this.onLockedCallback) {
+        this.onLockedCallback();
+      }
     } catch (err) {
       console.warn('Network error reporting violation, storing offline:', err);
       await this.saveToOfflineQueue({

@@ -25,6 +25,9 @@ import {
 } from '@/lib/audio';
 import styles from './page.module.css';
 
+// Interval pengosongan clipboard selama ujian (ms)
+const CLIPBOARD_WIPE_INTERVAL = 2000;
+
 // Baca data JSON dari localStorage dengan aman (tidak tersedia saat render di server)
 function readStoredJson(key) {
   if (typeof window === 'undefined') return null;
@@ -241,6 +244,7 @@ export default function UjianPage() {
     const handleCopy = (e) => {
       if (!sessionData?.securityPolicy?.allow_copy_paste) {
         e.preventDefault();
+        e.clipboardData?.setData('text/plain', '');
         reportViolationRef.current('copy_paste', 'Upaya menyalin teks');
       }
     };
@@ -425,6 +429,36 @@ export default function UjianPage() {
       handlers.forEach(cleanup => cleanup());
     };
   }, [status, sessionData]);
+
+  // Kosongkan clipboard selama ujian.
+  // Google Form berada di iframe beda domain sehingga event copy/paste di dalamnya tidak bisa dicegat.
+  // Dengan mengosongkan clipboard setiap kali siswa kembali ke tab ujian (dan berkala), teks yang disalin
+  // dari luar (contekan / hasil pencarian) sudah terhapus sebelum sempat ditempel ke jawaban.
+  useEffect(() => {
+    if (status !== 'active' || sessionData?.securityPolicy?.allow_copy_paste) return;
+
+    const wipeClipboard = () => {
+      if (document.visibilityState !== 'visible' || !navigator.clipboard?.writeText) return;
+      // Browser bisa menolak bila dokumen tidak fokus atau tanpa interaksi pengguna; abaikan dan coba lagi nanti
+      navigator.clipboard.writeText('').catch(() => {});
+    };
+
+    wipeClipboard();
+    const interval = setInterval(wipeClipboard, CLIPBOARD_WIPE_INTERVAL);
+    document.addEventListener('visibilitychange', wipeClipboard);
+    window.addEventListener('focus', wipeClipboard);
+    // pointerdown/keydown memberi "user activation" sehingga penulisan clipboard diizinkan di Safari/Firefox
+    document.addEventListener('pointerdown', wipeClipboard, true);
+    document.addEventListener('keydown', wipeClipboard, true);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', wipeClipboard);
+      window.removeEventListener('focus', wipeClipboard);
+      document.removeEventListener('pointerdown', wipeClipboard, true);
+      document.removeEventListener('keydown', wipeClipboard, true);
+    };
+  }, [status, sessionData?.securityPolicy?.allow_copy_paste]);
 
   // Listen for real-time status changes (locked by teacher, reset, etc.)
   useEffect(() => {
@@ -1049,7 +1083,11 @@ export default function UjianPage() {
             className={styles.iframe}
             title="Ujian Google Form"
             sandbox="allow-scripts allow-forms allow-same-origin allow-popups"
-            allow="fullscreen"
+            allow={
+              sessionData?.securityPolicy?.allow_copy_paste
+                ? 'fullscreen'
+                : "fullscreen; clipboard-read 'none'; clipboard-write 'none'"
+            }
           />
         ) : (
           <div className={styles.noForm}>

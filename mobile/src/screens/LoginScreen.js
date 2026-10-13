@@ -90,6 +90,8 @@ export default function LoginScreen({ onExamJoined }) {
       if (onExamJoined) {
         onExamJoined({
           ...data,
+          // API mengembalikan `sessionId`; seluruh layar ujian & layanan pelanggaran memakai `studentSessionId`
+          studentSessionId: data.studentSessionId || data.sessionId,
           studentName: name.trim(),
           studentClass: studentClass.trim(),
           studentNis: finalNis,

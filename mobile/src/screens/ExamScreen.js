@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
+  AppState,
   View,
   Text,
   StyleSheet,
@@ -11,6 +12,7 @@ import {
   Vibration,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
+import * as Clipboard from 'expo-clipboard';
 import { StatusBar } from 'expo-status-bar';
 import { kiosk } from '../services/kiosk';
 import { violationService } from '../services/violation';
@@ -19,9 +21,20 @@ import ViolationOverlay from '../components/ViolationOverlay';
 import TokenModal from '../components/TokenModal';
 import { THEME, VIOLATION_TYPES } from '../utils/constants';
 
-// Injected JavaScript untuk memblokir penekanan lama (long-press), seleksi teks, pergeseran kursor, copy/paste, dan klik kanan di dalam soal
-const INJECTED_SECURITY_JS = `
+// Interval pengosongan clipboard perangkat selama ujian (ms)
+const CLIPBOARD_WIPE_INTERVAL = 2000;
+
+// Injected JavaScript untuk memblokir penekanan lama (long-press), seleksi teks, pergeseran kursor, copy/paste, dan klik kanan di dalam soal.
+// Jika guru mengizinkan salin/tempel (security_policy.allow_copy_paste), hanya deteksi pengiriman form yang aktif.
+const buildSecurityJs = (allowCopyPaste) => `
   (function() {
+    var ALLOW_COPY_PASTE = ${allowCopyPaste ? 'true' : 'false'};
+
+    function report(desc) {
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'copy_paste', desc: desc }));
+    }
+
+    if (!ALLOW_COPY_PASTE) {
     // 1. Suntikkan CSS Anti Seleksi & Anti Long-Press Callout
     function applySecurityStyles() {
       var existing = document.getElementById('cbt-security-style');
@@ -80,10 +93,7 @@ const INJECTED_SECURITY_JS = `
       if (window.getSelection) {
         window.getSelection().removeAllRanges();
       }
-      window.ReactNativeWebView.postMessage(JSON.stringify({
-        type: 'copy_paste',
-        desc: 'Percobaan penekanan lama (long-press) atau menu teks pada soal'
-      }));
+      report('Percobaan penekanan lama (long-press) atau menu teks pada soal');
       return false;
     }, true);
 
@@ -141,10 +151,7 @@ const INJECTED_SECURITY_JS = `
           if (window.getSelection) {
             window.getSelection().removeAllRanges();
           }
-          window.ReactNativeWebView.postMessage(JSON.stringify({
-            type: 'copy_paste',
-            desc: 'Percobaan penekanan lama (long-press) untuk geser kursor atau salin teks soal'
-          }));
+          report('Percobaan penekanan lama (long-press) untuk geser kursor atau salin teks soal');
         }
       }, 350);
     }, { capture: true, passive: true });
@@ -172,32 +179,44 @@ const INJECTED_SECURITY_JS = `
     // 7. Blokir Copy, Cut, Paste Secara Mutlak
     document.addEventListener('copy', function(e) {
       e.preventDefault();
-      window.ReactNativeWebView.postMessage(JSON.stringify({
-        type: 'copy_paste',
-        desc: 'Percobaan menyalin (copy) teks'
-      }));
+      report('Percobaan menyalin (copy) teks');
       return false;
     }, true);
 
     document.addEventListener('cut', function(e) {
       e.preventDefault();
-      window.ReactNativeWebView.postMessage(JSON.stringify({
-        type: 'copy_paste',
-        desc: 'Percobaan memotong (cut) teks'
-      }));
+      report('Percobaan memotong (cut) teks');
       return false;
     }, true);
 
     document.addEventListener('paste', function(e) {
       e.preventDefault();
-      window.ReactNativeWebView.postMessage(JSON.stringify({
-        type: 'copy_paste',
-        desc: 'Percobaan menempel (paste) teks'
-      }));
+      report('Percobaan menempel (paste) teks');
       return false;
     }, true);
 
-    // 8. Deteksi Submission Google Form
+    // 8. Blokir tempel lewat jalur input lain (menu keyboard, drag & drop, middle-click Linux)
+    document.addEventListener('beforeinput', function(e) {
+      var t = e.inputType || '';
+      if (t === 'insertFromPaste' || t === 'insertFromPasteAsQuotation' || t === 'insertFromDrop' || t === 'insertFromYank') {
+        e.preventDefault();
+        report('Percobaan menempel teks ke kolom jawaban');
+      }
+    }, true);
+
+    document.addEventListener('dragover', function(e) {
+      e.preventDefault();
+    }, true);
+
+    document.addEventListener('drop', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      report('Percobaan menjatuhkan (drag & drop) teks ke kolom jawaban');
+      return false;
+    }, true);
+    }
+
+    // 9. Deteksi Submission Google Form
     var pollTimer = setInterval(function() {
       var bodyText = document.body ? (document.body.innerText || '') : '';
       if (
@@ -215,6 +234,8 @@ const INJECTED_SECURITY_JS = `
 `;
 
 export default function ExamScreen({ sessionData, onExamCompleted }) {
+  const allowCopyPaste = Boolean(sessionData?.securityPolicy?.allow_copy_paste);
+  const securityJs = useMemo(() => buildSecurityJs(allowCopyPaste), [allowCopyPaste]);
   const [violationCount, setViolationCount] = useState(0);
   const [maxViolations, setMaxViolations] = useState(
     sessionData?.securityPolicy?.max_violations || 5
@@ -239,7 +260,6 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
 
   const webViewRef = useRef(null);
   const overlayTimer = useRef(null);
-  const lastViolationTimeRef = useRef(0);
 
   // Setup Kiosk Mode & Security monitoring
   useEffect(() => {
@@ -253,11 +273,12 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
       onViolation: (type, desc) => {
         handleViolationTriggered(type, desc);
       },
+      onLocked: () => setIsLocked(true),
     });
 
     // 3. Intercept Android Hardware Back Button
     const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
-      handleViolationTriggered(
+      violationService.triggerViolation(
         VIOLATION_TYPES.OTHER,
         'Percobaan menekan tombol kembali (Back)'
       );
@@ -270,6 +291,27 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
       if (overlayTimer.current) clearTimeout(overlayTimer.current);
     };
   }, [sessionData]);
+
+  // Kosongkan clipboard perangkat selama ujian agar teks dari luar (termasuk chip clipboard
+  // keyboard yang tidak memicu event paste) tidak bisa ditempel ke kolom jawaban
+  useEffect(() => {
+    if (allowCopyPaste) return;
+
+    const wipeClipboard = () => {
+      Clipboard.setStringAsync('').catch(() => {});
+    };
+
+    wipeClipboard();
+    const interval = setInterval(wipeClipboard, CLIPBOARD_WIPE_INTERVAL);
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') wipeClipboard();
+    });
+
+    return () => {
+      clearInterval(interval);
+      appStateSub.remove();
+    };
+  }, [allowCopyPaste]);
 
   // Helper memutar audio alert & getaran pada hp siswa
   const playDeviceAlertSound = (isLockAlert = false) => {
@@ -329,17 +371,12 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
   };
 
   // Handler saat terjadi pelanggaran
+  // Update UI lokal (dipanggil oleh violationService setelah lolos cooldown)
   const handleViolationTriggered = (type, desc) => {
-    // Cooldown 1.5 detik untuk mencegah spam pelanggaran beruntun dari gesture yang sama
-    const now = Date.now();
-    if (now - lastViolationTimeRef.current < 1500) {
-      return;
-    }
-    lastViolationTimeRef.current = now;
-
+    const autoLock = sessionData?.securityPolicy?.auto_lock_on_limit ?? true;
     setViolationCount((prev) => {
       const nextCount = prev + 1;
-      if (nextCount >= maxViolations) {
+      if (autoLock && nextCount >= maxViolations) {
         setIsLocked(true);
         playDeviceAlertSound(true); // Sirene terkunci
       } else {
@@ -363,7 +400,8 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
         // Google Form selesai dikirim
         handleCompleteExam();
       } else if (data.type === 'copy_paste' || data.type === 'text_search') {
-        handleViolationTriggered(data.type, data.desc);
+        // Lewat violationService agar tercatat di server (bukan hanya tampil di layar siswa)
+        violationService.triggerViolation(data.type, data.desc);
       }
     } catch (e) {
       console.warn('Error parsing WebView message:', e);
@@ -436,9 +474,10 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
       examSessionId: sessionData?.examSessionId,
     });
 
-    if (res.tokenType === 'exit' || res.success) {
-      handleCompleteExam();
+    if (res.tokenType !== 'exit') {
+      throw new Error('Token ini bukan token Izin Keluar. Minta token Izin Keluar kepada guru.');
     }
+    handleCompleteExam();
   };
 
   // URL Google Form
@@ -515,8 +554,8 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
           <WebView
             ref={webViewRef}
             source={{ uri: getGoogleFormUrl() }}
-            injectedJavaScriptBeforeContentLoaded={INJECTED_SECURITY_JS}
-            injectedJavaScript={INJECTED_SECURITY_JS}
+            injectedJavaScriptBeforeContentLoaded={securityJs}
+            injectedJavaScript={securityJs}
             onMessage={handleWebViewMessage}
             onLoadEnd={() => setWebViewLoading(false)}
             javaScriptEnabled={true}
