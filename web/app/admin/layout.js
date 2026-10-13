@@ -11,7 +11,7 @@ export default async function AdminLayout({ children }) {
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect('/login');
+    redirect('/login?redirect=/admin/pengguna');
   }
 
   const { data: profile } = await supabase

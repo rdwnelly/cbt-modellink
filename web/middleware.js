@@ -55,22 +55,6 @@ export async function middleware(request) {
     }
   }
 
-  // Redirect login jika sudah authenticated
-  if (pathname === '/login' && user) {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single();
-
-    if (profile) {
-      if (profile.role === 'admin') {
-        return NextResponse.redirect(new URL('/admin/pengguna', request.url));
-      }
-      return NextResponse.redirect(new URL('/guru/dashboard', request.url));
-    }
-  }
-
   return response;
 }
 
@@ -78,6 +62,5 @@ export const config = {
   matcher: [
     '/guru/:path*',
     '/admin/:path*',
-    '/login',
   ],
 };

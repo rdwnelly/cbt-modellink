@@ -15,11 +15,15 @@ import {
   Tablet,
   Laptop,
 } from 'lucide-react';
+import InstallAppBanner from '@/components/InstallAppBanner';
 import styles from './page.module.css';
 
 export default function Home() {
   return (
     <div className={styles.landing}>
+      {/* Mobile Install App Popup */}
+      <InstallAppBanner />
+
       {/* Navigation */}
       <nav className={styles.nav}>
         <div className={styles.navInner}>

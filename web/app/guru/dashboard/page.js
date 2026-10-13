@@ -100,9 +100,21 @@ export default function DashboardPage() {
     studentsRef.current = students;
   }, [students]);
 
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user }, error }) => {
+      if (!user || error) {
+        window.location.href = '/login?redirect=/guru/dashboard';
+      }
+    });
+  }, []);
+
   const fetchSessions = async () => {
     try {
       const res = await fetch('/api/sesi');
+      if (res.status === 401 || res.status === 403) {
+        window.location.href = '/login?redirect=/guru/dashboard';
+        return;
+      }
       const data = await res.json();
       if (data.sessions) {
         setSessions(data.sessions);

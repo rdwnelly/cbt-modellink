@@ -8,7 +8,7 @@ export const CLIENT_HEADER = `android/${APP_VERSION}`;
 // Default Backend URL
 // Di Android emulator, 10.0.2.2 merujuk ke host localhost.
 // Di perangkat fisik, ganti dengan IP lokal WiFi (misal: http://192.168.1.100:3000)
-export const DEFAULT_API_URL = 'http://10.0.2.2:3000';
+export const DEFAULT_API_URL = 'https://cbt-modellink.vercel.app';
 
 export const STORAGE_KEYS = {
   API_URL: '@cbt_api_url',

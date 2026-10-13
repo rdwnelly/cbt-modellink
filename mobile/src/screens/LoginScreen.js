@@ -292,7 +292,7 @@ export default function LoginScreen({ onExamJoined }) {
               style={styles.modalInput}
               value={customUrl}
               onChangeText={setCustomUrl}
-              placeholder="http://192.168.1.100:3000"
+              placeholder="https://cbt-modellink.vercel.app"
               placeholderTextColor="#94a3b8"
               autoCapitalize="none"
               autoCorrect={false}

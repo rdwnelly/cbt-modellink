@@ -11,7 +11,7 @@ export default async function GuruLayout({ children }) {
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect('/login');
+    redirect('/login?redirect=/guru/dashboard');
   }
 
   const { data: profile } = await supabase

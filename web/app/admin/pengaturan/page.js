@@ -64,7 +64,7 @@ export default function PengaturanPage() {
         sound_alert: true,
         strict_fullscreen: true,
       },
-      api_server_url: 'http://localhost:3000',
+      api_server_url: 'https://cbt-modellink.vercel.app',
       heartbeat_interval_sec: 10,
       auto_archive_days: 30,
     },
@@ -833,30 +833,29 @@ export default function PengaturanPage() {
                   <span className={styles.liveDot}></span> Live Server
                 </span>
               </div>
-              <input
-                type="url"
-                className="form-input"
-                style={{ fontFamily: 'var(--font-mono)' }}
-                placeholder="http://172.20.10.2:3000"
-                value={formData.settings.api_server_url || ''}
-                onChange={(e) => updateSetting('api_server_url', e.target.value)}
-              />
-              <span className="form-hint">
-                Alamat IP atau domain yang dibaca oleh aplikasi mobile Kiosk siswa untuk menghubungi server ujian.
-              </span>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Tautan Unduh Aplikasi Android</label>
-              <input
-                type="url"
-                className="form-input"
-                placeholder="https://play.google.com/store/apps/details?id=..."
-                value={formData.settings.android_app_url || ''}
-                onChange={(e) => updateSetting('android_app_url', e.target.value.trim())}
-              />
-              <span className="form-hint">
-                Ditampilkan kepada siswa yang membuka ujian berkebijakan &ldquo;Wajib aplikasi Android&rdquo; dari browser.
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <input
+                  type="url"
+                  className="form-input"
+                  style={{ fontFamily: 'var(--font-mono)', flex: 1 }}
+                  placeholder="https://cbt-modellink.vercel.app"
+                  value={formData.settings.api_server_url || ''}
+                  onChange={(e) => updateSetting('api_server_url', e.target.value)}
+                />
+                {typeof window !== 'undefined' && window.location.origin && (
+                  <button
+                    type="button"
+                    onClick={() => updateSetting('api_server_url', window.location.origin)}
+                    className="btn btn--secondary btn--sm"
+                    style={{ whiteSpace: 'nowrap', fontSize: '12px' }}
+                    title="Klik untuk mengisi otomatis dengan domain yang sedang Anda buka"
+                  >
+                    Gunakan Domain Ini
+                  </button>
+                )}
+              </div>
+              <span className="form-hint" style={{ marginTop: '6px', display: 'block' }}>
+                Jika menggunakan server Vercel, isi dengan URL domain Vercel Anda (contoh: <code>https://nama-proyek.vercel.app</code>) atau domain resmi sekolah. Alamat ini digunakan oleh siswa dan aplikasi mobile untuk terhubung ke server ujian.
               </span>
             </div>
 

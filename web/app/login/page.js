@@ -1,14 +1,17 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { Users } from 'lucide-react';
 import styles from './page.module.css';
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTarget = searchParams.get('redirect') || '';
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -55,13 +58,14 @@ export default function LoginPage() {
         return;
       }
 
-      // Redirect berdasarkan role
-      if (profile.role === 'admin') {
-        router.push('/admin/pengguna');
+      // Redirect berdasarkan role atau tujuan yang diminta
+      if (redirectTarget && (redirectTarget.startsWith('/guru') || redirectTarget.startsWith('/admin'))) {
+        window.location.href = redirectTarget;
+      } else if (profile.role === 'admin') {
+        window.location.href = '/admin/pengguna';
       } else {
-        router.push('/guru/dashboard');
+        window.location.href = '/guru/dashboard';
       }
-      router.refresh();
     } catch (err) {
       setError('Terjadi kesalahan. Silakan coba lagi.');
     } finally {
@@ -152,7 +156,6 @@ export default function LoginPage() {
                 'Masuk'
               )}
             </button>
-
           </form>
 
           <div className={styles.authFooter}>
@@ -164,5 +167,19 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', backgroundColor: '#0f172a' }}>
+          <div className="spinner spinner--xl"></div>
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }

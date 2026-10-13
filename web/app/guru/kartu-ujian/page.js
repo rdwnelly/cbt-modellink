@@ -17,28 +17,30 @@ import {
   Layers,
   FileText,
   BadgeCheck,
+  Wand2,
+  CheckCircle2,
 } from 'lucide-react';
 import KartuUjianCard from '@/components/KartuUjianCard';
 import { generateNomorUjian } from '@/lib/utils';
 import styles from './page.module.css';
 
-// Default preset persis sesuai dengan gambar acuan pengguna
-const SAMPLE_IMAGE_PRESET = {
-  schoolName: 'MTs AMIN DARUSSALAM',
+// Default konfigurasi kartu ujian resmi sekolah
+const DEFAULT_CARD_CONFIG = {
+  schoolName: '',
   cardTitle: 'KARTU PESERTA UJIAN',
-  academicYear: 'TAHUN PELAJARAN 2014/2015',
+  academicYear: '',
   examType: 'UJIAN SEMESTER GANJIL',
   roomMode: 'fixed', // 'fixed' | 'capacity'
   fixedRoomName: 'Ruang 01',
   roomCapacity: 20,
   examNumberMode: 'sample', // 'sample' | 'nis' | 'national' | 'order'
   noticeText: 'NB : KARTU UJIAN\nWAJIB DIBAWA\nSELAMA UJIAN\nBERLANGSUNG!!!',
-  signerRole: 'Kepala Madrasah',
-  signerCityDate: 'Bandar Setia, 1 Des 2014',
-  signerName: 'Jalaluddin, S.H., M.Si.',
+  signerRole: '',
+  signerCityDate: '',
+  signerName: '',
   signatureMode: 'blue_ink', // 'blue_ink' | 'blank' | 'custom'
   leftLogoType: 'tutwuri',
-  rightLogoType: 'madrasah',
+  rightLogoType: 'tutwuri',
   showQrCode: false,
 };
 
@@ -61,10 +63,18 @@ function KartuUjianContent() {
   const [serverDefaults, setServerDefaults] = useState(null);
 
   // Configuration state
-  const [cardConfig, setCardConfig] = useState(SAMPLE_IMAGE_PRESET);
+  const [cardConfig, setCardConfig] = useState(DEFAULT_CARD_CONFIG);
 
   // Tab accordion pengaturan aktif
   const [activeConfigTab, setActiveConfigTab] = useState('kop'); // 'kop' | 'format' | 'signature'
+
+  const [generating, setGenerating] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 4000);
+  };
 
   const fetchKartuData = async () => {
     try {
@@ -87,11 +97,21 @@ function KartuUjianContent() {
         const allIds = new Set((data.students || []).map((s) => s.id));
         setSelectedStudentIds(allIds);
 
-        // Jika baru pertama kali load dan sesi dipilih, sesuaikan judul ujian
-        if (data.activeSession && cardConfig.examType === SAMPLE_IMAGE_PRESET.examType) {
+        // Otomatis terapkan data sekolah ke konfigurasi kartu ujian
+        if (data.defaults) {
           setCardConfig((prev) => ({
             ...prev,
-            examType: data.activeSession.title.toUpperCase(),
+            schoolName: prev.schoolName || data.defaults.schoolName || data.school?.name || '',
+            cardTitle: prev.cardTitle || data.defaults.cardTitle || 'KARTU PESERTA UJIAN',
+            academicYear: prev.academicYear || data.defaults.academicYear || '',
+            examType: data.activeSession?.title
+              ? data.activeSession.title.toUpperCase()
+              : (prev.examType || data.defaults.examType || 'UJIAN SEMESTER GANJIL'),
+            signerRole: prev.signerRole || data.defaults.signerRole || 'Kepala Sekolah',
+            signerCityDate: prev.signerCityDate || data.defaults.signerCityDate || '',
+            signerName: prev.signerName || data.defaults.signerName || '',
+            rightLogoType: prev.rightLogoType || data.defaults.rightLogoType || 'tutwuri',
+            leftLogoType: prev.leftLogoType || data.defaults.leftLogoType || 'tutwuri',
           }));
         }
       }
@@ -185,24 +205,29 @@ function KartuUjianContent() {
     setSelectedStudentIds(next);
   };
 
-  // Handler reset konfigurasi kartu ke preset foto contoh
-  const handleResetToSample = () => {
-    setCardConfig(SAMPLE_IMAGE_PRESET);
-  };
-
-  // Handler terapkan data sekolah dari database
-  const handleApplySchoolData = () => {
+  // Handler reset konfigurasi kartu ke data sekolah resmi
+  const handleResetToSchoolData = () => {
     if (!serverDefaults) return;
     setCardConfig((prev) => ({
       ...prev,
-      schoolName: serverDefaults.schoolName || prev.schoolName,
-      cardTitle: serverDefaults.cardTitle || prev.cardTitle,
-      academicYear: serverDefaults.academicYear || prev.academicYear,
-      examType: serverDefaults.examType || prev.examType,
-      signerRole: serverDefaults.signerRole || prev.signerRole,
-      signerCityDate: serverDefaults.signerCityDate || prev.signerCityDate,
-      signerName: serverDefaults.signerName || prev.signerName,
+      schoolName: serverDefaults.schoolName || '',
+      cardTitle: serverDefaults.cardTitle || 'KARTU PESERTA UJIAN',
+      academicYear: serverDefaults.academicYear || '',
+      examType: serverDefaults.examType || 'UJIAN SEMESTER GANJIL',
+      roomMode: 'fixed',
+      fixedRoomName: 'Ruang 01',
+      roomCapacity: 20,
+      examNumberMode: 'sample',
+      noticeText: 'NB : KARTU UJIAN\nWAJIB DIBAWA\nSELAMA UJIAN\nBERLANGSUNG!!!',
+      signerRole: serverDefaults.signerRole || 'Kepala Sekolah',
+      signerCityDate: serverDefaults.signerCityDate || '',
+      signerName: serverDefaults.signerName || '',
+      signatureMode: 'blue_ink',
+      leftLogoType: serverDefaults.leftLogoType || 'tutwuri',
+      rightLogoType: serverDefaults.rightLogoType || 'tutwuri',
+      showQrCode: false,
     }));
+    showToast('Konfigurasi kartu berhasil direset ke data sekolah resmi.', 'success');
   };
 
   // Handler cetak
@@ -210,8 +235,113 @@ function KartuUjianContent() {
     window.print();
   };
 
+  // Handler untuk men-generate nomor ujian otomatis dan menyimpannya ke database siswa
+  const handleGenerateExamNumbers = async () => {
+    if (studentsToPrint.length === 0) {
+      showToast('Pilih setidaknya satu siswa untuk membuat nomor ujian otomatis.', 'error');
+      return;
+    }
+
+    setGenerating(true);
+    try {
+      const schoolCode = schoolData?.code || '001';
+      const updates = studentsToPrint.map((student, idx) => {
+        let genNum = '';
+        if (cardConfig.examNumberMode === 'national') {
+          const orderPart = String(idx + 1).padStart(3, '0');
+          genNum = `02-054-${orderPart}-9`;
+        } else if (cardConfig.examNumberMode === 'order') {
+          genNum = `U-${String(idx + 1).padStart(3, '0')}`;
+        } else {
+          genNum = generateNomorUjian({
+            studentName: student.full_name,
+            className: student.class_name,
+            index: idx + 1,
+            schoolCode,
+          });
+        }
+
+        return {
+          id: student.id,
+          examNumber: genNum,
+        };
+      });
+
+      const res = await fetch('/api/kartu-ujian', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ updates }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Gagal menyimpan nomor ujian otomatis.', 'error');
+        return;
+      }
+
+      // Update state siswa di kartu ujian
+      const updateMap = new Map(updates.map((u) => [u.id, u.examNumber]));
+      setStudents((prev) =>
+        prev.map((s) => {
+          if (updateMap.has(s.id)) {
+            const newNum = updateMap.get(s.id);
+            return {
+              ...s,
+              nis: newNum,
+              exam_number: newNum,
+            };
+          }
+          return s;
+        })
+      );
+
+      showToast(`Berhasil men-generate & menyimpan ${updates.length} nomor ujian ke data siswa!`, 'success');
+    } catch (err) {
+      console.error('Error generating exam numbers:', err);
+      showToast('Terjadi kesalahan saat men-generate nomor ujian.', 'error');
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   return (
     <div className={styles.container}>
+      {/* Toast Alert Notification */}
+      {toast && (
+        <div
+          className="noPrint mb-4"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '12px 18px',
+            borderRadius: '12px',
+            background: toast.type === 'error' ? '#fef2f2' : '#f0fdf4',
+            border: `1px solid ${toast.type === 'error' ? '#fecaca' : '#bbf7d0'}`,
+            color: toast.type === 'error' ? '#991b1b' : '#166534',
+            fontSize: '13.5px',
+            fontWeight: 600,
+            boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+            animation: 'fadeIn 200ms ease-out',
+          }}
+        >
+          <div className="flex items-center gap-2">
+            {toast.type === 'error' ? (
+              <span>⚠️</span>
+            ) : (
+              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+            )}
+            <span>{toast.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '15px', color: 'inherit', padding: '0 4px' }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
       {/* 1. Header Halaman */}
       <div className={styles.pageHeader}>
         <div className={styles.headerLeft}>
@@ -222,33 +352,38 @@ function KartuUjianContent() {
             </h1>
             <span className={styles.referenceBadge}>
               <Sparkles className="w-3.5 h-3.5" />
-              Format Resmi Sesuai Contoh
+              Format Resmi Sekolah
             </span>
           </div>
           <p className={styles.pageSubtitle}>
-            Generate otomatis kartu peserta ujian madrasah/sekolah lengkap dengan kop ganda, tanda tangan kepala, dan nomor ruang.
+            Generate otomatis kartu peserta ujian sekolah lengkap dengan kop ganda, tanda tangan kepala sekolah, dan nomor ruang.
           </p>
         </div>
 
         <div className={styles.headerActions}>
           <button
             type="button"
-            className="btn btn--outline btn--sm inline-flex items-center gap-1.5"
-            onClick={handleApplySchoolData}
-            title="Muat nama sekolah, tahun ajaran, dan kepala sekolah resmi dari data sistem"
+            className="btn btn--secondary btn--sm inline-flex items-center gap-1.5"
+            onClick={handleGenerateExamNumbers}
+            disabled={generating || studentsToPrint.length === 0}
+            title="Generate nomor peserta ujian resmi berurutan untuk siswa terpilih dan simpan ke database"
           >
-            <Building className="w-4 h-4 text-emerald-600" />
-            <span>Gunakan Data Sekolah</span>
+            {generating ? (
+              <span className="spinner spinner--sm" />
+            ) : (
+              <Wand2 className="w-4 h-4 text-amber-500" />
+            )}
+            <span>{generating ? 'Membuat...' : 'Generate Nomor Ujian Otomatis'}</span>
           </button>
 
           <button
             type="button"
             className="btn btn--outline btn--sm inline-flex items-center gap-1.5"
-            onClick={handleResetToSample}
-            title="Kembalikan teks dan pengaturan persis sesuai gambar contoh (MTs Amin Darussalam)"
+            onClick={handleResetToSchoolData}
+            title="Kembalikan teks dan pengaturan ke data sekolah resmi dari sistem"
           >
             <RotateCcw className="w-4 h-4" />
-            <span>Preset Gambar Contoh</span>
+            <span>Reset Data Sekolah</span>
           </button>
 
           <button
@@ -312,7 +447,7 @@ function KartuUjianContent() {
                   className={styles.configInput}
                   value={cardConfig.schoolName}
                   onChange={(e) => setCardConfig({ ...cardConfig, schoolName: e.target.value })}
-                  placeholder="Contoh: MTs AMIN DARUSSALAM"
+                  placeholder="Contoh: SMK MODELLINK KABUPATEN SORONG"
                 />
               </div>
 
@@ -334,7 +469,7 @@ function KartuUjianContent() {
                   className={styles.configInput}
                   value={cardConfig.academicYear}
                   onChange={(e) => setCardConfig({ ...cardConfig, academicYear: e.target.value })}
-                  placeholder="TAHUN PELAJARAN 2014/2015"
+                  placeholder="Contoh: TAHUN PELAJARAN 2026/2027"
                 />
               </div>
 
@@ -401,6 +536,37 @@ function KartuUjianContent() {
                   <option value="national">Format Standar (02-054-001-9)</option>
                   <option value="order">Nomor Urut Ujian (U-001, U-002)</option>
                 </select>
+              </div>
+
+              {/* Box Aksi Generate Nomor Ujian Otomatis */}
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-950 text-xs mb-3">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="font-bold flex items-center gap-1.5">
+                    <Wand2 className="w-4 h-4 text-amber-600" />
+                    Penomoran Otomatis Siswa
+                  </span>
+                </div>
+                <p className="text-[11.5px] text-amber-800 mb-2.5 leading-relaxed">
+                  Generate nomor ujian berurutan untuk <strong>{studentsToPrint.length} siswa</strong> terpilih, lalu simpan permanen ke database siswa.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleGenerateExamNumbers}
+                  disabled={generating || studentsToPrint.length === 0}
+                  className="btn btn--primary btn--xs w-full inline-flex items-center justify-center gap-1.5 py-2 font-semibold"
+                >
+                  {generating ? (
+                    <>
+                      <span className="spinner spinner--xs" />
+                      <span>Menyimpan ke Data Siswa...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Wand2 className="w-3.5 h-3.5" />
+                      <span>Generate & Simpan Nomor Ujian</span>
+                    </>
+                  )}
+                </button>
               </div>
 
               <div className={styles.configFormGroup}>
@@ -505,7 +671,7 @@ function KartuUjianContent() {
                   className={styles.configInput}
                   value={cardConfig.signerCityDate}
                   onChange={(e) => setCardConfig({ ...cardConfig, signerCityDate: e.target.value })}
-                  placeholder="Bandar Setia, 1 Des 2014"
+                  placeholder="Contoh: Kabupaten Sorong, 14 Okt 2026"
                 />
               </div>
 
@@ -516,7 +682,7 @@ function KartuUjianContent() {
                   className={styles.configInput}
                   value={cardConfig.signerName}
                   onChange={(e) => setCardConfig({ ...cardConfig, signerName: e.target.value })}
-                  placeholder="Jalaluddin, S.H., M.Si."
+                  placeholder="Contoh: Maskuri"
                 />
               </div>
 

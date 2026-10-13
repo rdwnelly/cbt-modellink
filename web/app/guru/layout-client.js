@@ -121,6 +121,12 @@ export default function GuruLayoutClient({ profile, initials, children }) {
     } catch (err) {
       console.error('Logout error:', err);
     } finally {
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.clear();
+          sessionStorage.clear();
+        } catch {}
+      }
       window.location.href = '/login';
     }
   };

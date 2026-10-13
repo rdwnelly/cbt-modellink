@@ -53,7 +53,9 @@ export async function GET(request) {
         sound_alert: true,
         strict_fullscreen: true,
       },
-      api_server_url: process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
+      api_server_url:
+        process.env.NEXT_PUBLIC_APP_URL ||
+        (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://cbt-modellink.vercel.app'),
       heartbeat_interval_sec: 10,
       auto_archive_days: 30,
     };

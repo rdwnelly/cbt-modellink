@@ -93,14 +93,31 @@ export async function GET(request) {
     ];
     const todayFormatted = `${now.getDate()} ${monthsId[now.getMonth()]} ${now.getFullYear()}`;
 
-    // Tentukan default presets
+    // Tentukan default presets berbasis data sekolah aktual
     const schoolSettings = school?.settings || {};
-    const defaultCity = schoolSettings.city || schoolSettings.address?.split(',')[1]?.trim() || 'Bandar Setia';
+    let defaultCity = schoolSettings.city;
+    if (!defaultCity && schoolSettings.address) {
+      const parts = schoolSettings.address.split(',');
+      if (parts.length >= 2) {
+        defaultCity = parts[1].trim();
+      }
+    }
+    if (!defaultCity) {
+      defaultCity = 'Kabupaten Sorong';
+    }
+
+    const isMadrasah =
+      schoolSettings.level === 'SMP/MTs' ||
+      school?.name?.toLowerCase().includes('mts') ||
+      school?.name?.toLowerCase().includes('madrasah');
+
+    const signerRole = isMadrasah ? 'Kepala Madrasah' : 'Kepala Sekolah';
+    const signerName = (schoolSettings.principal_name || 'Maskuri').trim().replace(/,+$/, '');
 
     return NextResponse.json({
       school: {
         id: school?.id,
-        name: school?.name || 'MTs AMIN DARUSSALAM',
+        name: school?.name || 'SMK MODELLINK KABUPATEN SORONG',
         code: school?.code,
         settings: schoolSettings,
       },
@@ -109,21 +126,23 @@ export async function GET(request) {
       students,
       activeSession,
       defaults: {
-        schoolName: school?.name || 'MTs AMIN DARUSSALAM',
+        schoolName: school?.name || 'SMK MODELLINK KABUPATEN SORONG',
         cardTitle: 'KARTU PESERTA UJIAN',
         academicYear: schoolSettings.academic_year
           ? `TAHUN PELAJARAN ${schoolSettings.academic_year}`
-          : 'TAHUN PELAJARAN 2014/2015',
+          : 'TAHUN PELAJARAN 2026/2027',
         examType: activeSession?.title
           ? activeSession.title.toUpperCase()
-          : 'UJIAN SEMESTER GANJIL',
+          : (schoolSettings.semester ? `UJIAN SEMESTER ${schoolSettings.semester.toUpperCase()}` : 'UJIAN SEMESTER GANJIL'),
         roomName: 'Ruang 01',
         noticeText: 'NB : KARTU UJIAN\nWAJIB DIBAWA\nSELAMA UJIAN\nBERLANGSUNG!!!',
-        signerRole: schoolSettings.level === 'SMP/MTs' || school?.name?.toLowerCase().includes('mts')
-          ? 'Kepala Madrasah'
-          : 'Kepala Sekolah',
+        signerRole,
         signerCityDate: `${defaultCity}, ${todayFormatted}`,
-        signerName: schoolSettings.principal_name || 'Jalaluddin, S.H., M.Si.',
+        signerName,
+        signatureMode: 'blue_ink',
+        leftLogoType: 'tutwuri',
+        rightLogoType: isMadrasah ? 'madrasah' : 'tutwuri',
+        showQrCode: false,
       },
     });
   } catch (error) {
@@ -134,3 +153,46 @@ export async function GET(request) {
     );
   }
 }
+
+// POST: Simpan nomor ujian massal yang di-generate otomatis ke database siswa
+export async function POST(request) {
+  try {
+    const auth = await requireStaff(request);
+    if (auth.error) return auth.error;
+    const { schoolId } = auth;
+    const adminSupabase = createAdminClient();
+
+    const body = await request.json();
+    const { updates } = body; // array of { id, examNumber }
+
+    if (!Array.isArray(updates) || updates.length === 0) {
+      return NextResponse.json({ error: 'Tidak ada data siswa untuk diperbarui.' }, { status: 400 });
+    }
+
+    // Update nomor ujian (nis) setiap siswa terpilih
+    const updatePromises = updates.map((item) => {
+      if (item.id && item.examNumber) {
+        return adminSupabase
+          .from('students')
+          .update({ nis: item.examNumber })
+          .eq('id', item.id)
+          .eq('school_id', schoolId);
+      }
+      return Promise.resolve();
+    });
+
+    await Promise.all(updatePromises);
+
+    return NextResponse.json({
+      success: true,
+      message: `${updates.length} nomor peserta ujian berhasil di-generate dan disimpan ke data siswa.`,
+    });
+  } catch (error) {
+    console.error('Error saving generated exam numbers:', error);
+    return NextResponse.json(
+      { error: 'Gagal menyimpan nomor ujian otomatis.' },
+      { status: 500 }
+    );
+  }
+}
+
