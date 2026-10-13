@@ -1,51 +1,14 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-
-async function getAuthAdmin(request) {
-  const admin = createAdminClient();
-  let user = null;
-
-  const authHeader = request.headers.get('Authorization');
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.replace('Bearer ', '').trim();
-    const { data: userData } = await admin.auth.getUser(token);
-    user = userData?.user;
-  }
-
-  if (!user) {
-    const supabase = await createClient();
-    const { data: userData } = await supabase.auth.getUser();
-    user = userData?.user;
-  }
-
-  if (!user) return null;
-
-  const { data: profile } = await admin
-    .from('profiles')
-    .select('id, school_id, role, full_name, email')
-    .eq('id', user.id)
-    .single();
-
-  if (!profile || profile.role !== 'admin') {
-    return null;
-  }
-
-  return { user, profile };
-}
+import { requireStaff, DEFAULT_SCHOOL_ID, SUPERADMIN_EMAIL } from '@/lib/auth';
 
 // PUT: Perbarui data profil, ganti peran, ubah status aktif/nonaktif, atau ganti kata sandi
 export async function PUT(request, { params }) {
   try {
     const { id } = await params;
-    const auth = await getAuthAdmin(request);
+    const auth = await requireStaff(request, { adminOnly: true });
 
-    if (!auth) {
-      return NextResponse.json(
-        { error: 'Akses ditolak. Hanya administrator yang dapat memperbarui pengguna.' },
-        { status: 403 }
-      );
-    }
+    if (auth.error) return auth.error;
 
     const admin = createAdminClient();
 
@@ -56,7 +19,7 @@ export async function PUT(request, { params }) {
       .eq('id', id)
       .single();
 
-    if (findError || !targetUser) {
+    if (findError || !targetUser || (targetUser.school_id || DEFAULT_SCHOOL_ID) !== auth.schoolId) {
       return NextResponse.json({ error: 'Pengguna tidak ditemukan.' }, { status: 404 });
     }
 
@@ -64,13 +27,35 @@ export async function PUT(request, { params }) {
     const fullName = body.fullName !== undefined ? body.fullName.trim() : (body.full_name !== undefined ? body.full_name.trim() : targetUser.full_name);
     const email = body.email !== undefined ? body.email.trim().toLowerCase() : targetUser.email;
     let role = body.role !== undefined ? body.role : targetUser.role;
+    if (!['guru', 'admin'].includes(role)) {
+      return NextResponse.json({ error: 'Peran tidak valid.' }, { status: 400 });
+    }
     let isActive = body.isActive !== undefined ? Boolean(body.isActive) : (body.is_active !== undefined ? Boolean(body.is_active) : targetUser.is_active);
     const newPassword = body.password ? String(body.password).trim() : null;
 
+    if (!fullName || !email) {
+      return NextResponse.json({ error: 'Nama lengkap dan email wajib diisi.' }, { status: 400 });
+    }
+
+    // Admin tidak boleh menurunkan peran atau menonaktifkan akunnya sendiri (cegah terkunci dari sistem)
+    if (id === auth.user.id) {
+      role = 'admin';
+      isActive = true;
+    }
+
     // Proteksi akun Superadmin
-    if (targetUser.email === 'superadmin@gmail.com') {
+    if (targetUser.email === SUPERADMIN_EMAIL) {
       role = 'admin'; // Superadmin tidak boleh di-downgrade
       isActive = true; // Superadmin tidak boleh dinonaktifkan
+
+      // Email superadmin adalah identitas proteksinya, sehingga tidak boleh diubah
+      if (email !== targetUser.email) {
+        return NextResponse.json({ error: 'Email akun Super Admin tidak dapat diubah.' }, { status: 403 });
+      }
+      // Hanya Super Admin sendiri yang boleh mengganti kata sandinya
+      if (newPassword && auth.user.id !== targetUser.id) {
+        return NextResponse.json({ error: 'Kata sandi Super Admin hanya dapat diganti oleh pemilik akun.' }, { status: 403 });
+      }
     }
 
     // 1. Update Auth data jika ada email/password baru
@@ -115,7 +100,7 @@ export async function PUT(request, { params }) {
       success: true,
       user: {
         ...updatedProfile,
-        is_superadmin: updatedProfile.email === 'superadmin@gmail.com',
+        is_superadmin: updatedProfile.email === SUPERADMIN_EMAIL,
       },
     });
   } catch (err) {
@@ -128,14 +113,9 @@ export async function PUT(request, { params }) {
 export async function DELETE(request, { params }) {
   try {
     const { id } = await params;
-    const auth = await getAuthAdmin(request);
+    const auth = await requireStaff(request, { adminOnly: true });
 
-    if (!auth) {
-      return NextResponse.json(
-        { error: 'Akses ditolak. Hanya administrator yang dapat menghapus pengguna.' },
-        { status: 403 }
-      );
-    }
+    if (auth.error) return auth.error;
 
     // Tidak boleh menghapus diri sendiri
     if (id === auth.user.id) {
@@ -154,12 +134,12 @@ export async function DELETE(request, { params }) {
       .eq('id', id)
       .single();
 
-    if (findError || !targetUser) {
+    if (findError || !targetUser || (targetUser.school_id || DEFAULT_SCHOOL_ID) !== auth.schoolId) {
       return NextResponse.json({ error: 'Pengguna tidak ditemukan.' }, { status: 404 });
     }
 
     // Proteksi akun Superadmin
-    if (targetUser.email === 'superadmin@gmail.com') {
+    if (targetUser.email === SUPERADMIN_EMAIL) {
       return NextResponse.json(
         { error: 'Akun Administrator Resmi (Super Admin) dilindungi dan tidak dapat dihapus.' },
         { status: 403 }

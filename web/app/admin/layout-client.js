@@ -98,10 +98,13 @@ function NavItem({ href, icon: Icon, children, pathname, onClick }) {
 export default function AdminLayoutClient({ profile, initials, children }) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(pathname);
 
-  useEffect(() => {
+  // Tutup drawer saat pindah halaman (penyesuaian state saat render, tanpa effect)
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
     setDrawerOpen(false);
-  }, [pathname]);
+  }
 
   useEffect(() => {
     document.body.style.overflow = drawerOpen ? 'hidden' : '';

@@ -80,10 +80,6 @@ export default function PenggunaPage() {
     }, 4000);
   };
 
-  useEffect(() => {
-    fetchUsers();
-  }, []);
-
   const fetchUsers = async () => {
     setLoading(true);
     try {
@@ -101,6 +97,13 @@ export default function PenggunaPage() {
       setLoading(false);
     }
   };
+
+  // Muat data saat halaman dibuka
+  useEffect(() => {
+    // Pemuatan data awal dari server (setState utama terjadi setelah await)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchUsers();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // KPI Statistics
   const stats = useMemo(() => {

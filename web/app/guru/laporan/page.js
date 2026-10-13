@@ -75,10 +75,6 @@ export default function LaporanPage() {
     setTimeout(() => setToast(null), 3000);
   };
 
-  useEffect(() => {
-    fetchInitialData();
-  }, []);
-
   const fetchInitialData = async () => {
     setLoading(true);
     try {
@@ -136,6 +132,13 @@ export default function LaporanPage() {
     setSelectedSession(session);
     fetchSessionDetail(session.id);
   };
+
+  // Muat data saat halaman dibuka
+  useEffect(() => {
+    // Pemuatan data awal dari server (setState utama terjadi setelah await)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchInitialData();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Filtered Sessions for Left Selector
   const filteredSessions = useMemo(() => {

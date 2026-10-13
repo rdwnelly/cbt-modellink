@@ -53,23 +53,47 @@ export async function POST(request) {
       );
     }
 
-    // 4. Tandai token sudah digunakan
-    const { error: updateTokenErr } = await supabase
+    const targetStudentId = studentSessionId || token.student_session_id;
+
+    // 4. Pastikan sesi siswa memang terdaftar pada ujian yang sama dengan token
+    let targetSession = null;
+    if (targetStudentId) {
+      const { data: found } = await supabase
+        .from('student_sessions')
+        .select('id, status, exam_session_id')
+        .eq('id', targetStudentId)
+        .maybeSingle();
+
+      if (!found || found.exam_session_id !== token.exam_session_id) {
+        return NextResponse.json(
+          { error: 'Token ini bukan untuk ujian Anda.' },
+          { status: 403 }
+        );
+      }
+      targetSession = found;
+    }
+
+    // 5. Tandai token sudah digunakan secara atomik (cegah satu token dipakai bersamaan oleh dua siswa)
+    const { data: claimed, error: updateTokenErr } = await supabase
       .from('tokens')
       .update({
         is_used: true,
         used_at: new Date().toISOString(),
-        student_session_id: studentSessionId || token.student_session_id,
+        student_session_id: targetStudentId || null,
       })
-      .eq('id', token.id);
+      .eq('id', token.id)
+      .eq('is_used', false)
+      .select('id');
 
-    if (updateTokenErr) {
-      console.error('Error marking token used:', updateTokenErr);
+    if (updateTokenErr || !claimed || claimed.length === 0) {
+      if (updateTokenErr) console.error('Error marking token used:', updateTokenErr);
+      return NextResponse.json(
+        { error: 'Token tidak valid atau sudah digunakan.' },
+        { status: 409 }
+      );
     }
 
-    // 5. Eksekusi aksi berdasarkan jenis token
-    const targetStudentId = studentSessionId || token.student_session_id;
-
+    // 6. Eksekusi aksi berdasarkan jenis token
     if (targetStudentId) {
       if (token.type === 'unlock') {
         // Buka kunci sesi siswa dan reset status menjadi active
@@ -90,7 +114,7 @@ export async function POST(request) {
             exam_session_id: token.exam_session_id,
             teacher_id: token.teacher_id,
             reason: 'Dibuka via token guru: ' + cleanCode,
-            previous_status: 'locked',
+            previous_status: targetSession?.status || 'locked',
           });
       } else if (token.type === 'exit') {
         // Izinkan keluar dan tandai selesai

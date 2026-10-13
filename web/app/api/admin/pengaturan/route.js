@@ -1,44 +1,14 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { requireStaff } from '@/lib/auth';
 
 // GET: Ambil data pengaturan sekolah & statistik instansi
 export async function GET(request) {
   try {
-    let user = null;
-    const authHeader = request?.headers?.get('authorization');
+    const auth = await requireStaff(request, { adminOnly: true });
+    if (auth.error) return auth.error;
+    const { profile } = auth;
     const adminSupabase = createAdminClient();
-
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.substring(7);
-      const { data: userData } = await adminSupabase.auth.getUser(token);
-      user = userData?.user;
-    }
-
-    if (!user) {
-      const supabase = await createClient();
-      const { data: userData } = await supabase.auth.getUser();
-      user = userData?.user;
-    }
-
-    if (!user) {
-      return NextResponse.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
-    }
-
-    // Ambil profile & verifikasi peran admin
-    const { data: profile } = await adminSupabase
-      .from('profiles')
-      .select('school_id, role, full_name, email')
-      .eq('id', user.id)
-      .single();
-
-    if (!profile) {
-      return NextResponse.json({ error: 'Profil tidak ditemukan.' }, { status: 404 });
-    }
-
-    if (profile.role !== 'admin') {
-      return NextResponse.json({ error: 'Hanya administrator yang memiliki akses ke pengaturan.' }, { status: 403 });
-    }
 
     // 1. Ambil data sekolah
     const { data: school, error: schoolError } = await adminSupabase
@@ -117,35 +87,10 @@ export async function GET(request) {
 // PUT: Simpan & perbarui pengaturan sekolah
 export async function PUT(request) {
   try {
-    let user = null;
-    const authHeader = request?.headers?.get('authorization');
+    const auth = await requireStaff(request, { adminOnly: true });
+    if (auth.error) return auth.error;
+    const { profile } = auth;
     const adminSupabase = createAdminClient();
-
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.substring(7);
-      const { data: userData } = await adminSupabase.auth.getUser(token);
-      user = userData?.user;
-    }
-
-    if (!user) {
-      const supabase = await createClient();
-      const { data: userData } = await supabase.auth.getUser();
-      user = userData?.user;
-    }
-
-    if (!user) {
-      return NextResponse.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
-    }
-
-    const { data: profile } = await adminSupabase
-      .from('profiles')
-      .select('school_id, role')
-      .eq('id', user.id)
-      .single();
-
-    if (!profile || profile.role !== 'admin') {
-      return NextResponse.json({ error: 'Akses ditolak. Peran administrator diperlukan.' }, { status: 403 });
-    }
 
     const body = await request.json();
     const { name, code, settings } = body;

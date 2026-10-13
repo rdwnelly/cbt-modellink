@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import {
   STUDENT_STATUS_LABELS,
@@ -67,13 +67,75 @@ export default function DashboardPage() {
 
   const supabase = createClient();
   const proctorAudioRef = useRef(proctorAudioEnabled);
+  // Ref agar handler realtime selalu membaca daftar siswa terbaru (bukan snapshot saat subscribe)
+  const studentsRef = useRef(students);
+  const toastIdRef = useRef(0);
+  // Ref ke addToast terbaru untuk handler realtime yang dipasang sekali per sesi
+  const addToastRef = useRef(() => {});
 
   useEffect(() => {
     proctorAudioRef.current = proctorAudioEnabled;
   }, [proctorAudioEnabled]);
 
+  useEffect(() => {
+    studentsRef.current = students;
+  }, [students]);
+
+  const fetchSessions = async () => {
+    try {
+      const res = await fetch('/api/sesi');
+      const data = await res.json();
+      if (data.sessions) {
+        setSessions(data.sessions);
+        const active = data.sessions.find(s => s.status === 'active');
+        if (active) setActiveSession(active);
+        else if (data.sessions.length > 0) setActiveSession(data.sessions[0]);
+      }
+    } catch (err) {
+      console.error('Fetch sessions error:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Ambil siswa & pelanggaran lewat API agar guru pengawas non-pembuat sesi tetap mendapat data
+  const fetchSessionDetail = async (sessionId) => {
+    try {
+      const res = await fetch(`/api/sesi/${sessionId}`);
+      const data = await res.json();
+      if (data.session?.student_sessions) {
+        setStudents(data.session.student_sessions);
+      }
+      if (Array.isArray(data.session?.violations)) {
+        setViolations(
+          [...data.session.violations]
+            .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+            .slice(0, 100)
+        );
+      }
+    } catch (err) {
+      console.error('Fetch session detail error:', err);
+    }
+  };
+
+  const addToast = (type, title, message) => {
+    // Counter menjamin id unik walau beberapa notifikasi realtime tiba di milidetik yang sama
+    toastIdRef.current += 1;
+    const id = toastIdRef.current;
+    setToasts(prev => [...prev, { id, type, title, message }]);
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, 5000);
+  };
+
+  useEffect(() => {
+    addToastRef.current = addToast;
+  });
+
   // Fetch active sessions
   useEffect(() => {
+    // Pemuatan data awal dari server (setState utama terjadi setelah await)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchSessions();
   }, []);
 
@@ -81,8 +143,9 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!activeSession) return;
 
-    fetchStudents(activeSession.id);
-    fetchViolations(activeSession.id);
+    // Muat siswa & pelanggaran awal; setState terjadi setelah respons API
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchSessionDetail(activeSession.id);
 
     // Subscribe to student_sessions changes
     const studentChannel = supabase
@@ -98,16 +161,14 @@ export default function DashboardPage() {
         (payload) => {
           if (payload.eventType === 'INSERT') {
             setStudents(prev => [payload.new, ...prev]);
-            addToast('info', 'Siswa Bergabung', `${payload.new.student_name} masuk ujian`);
+            addToastRef.current('info', 'Siswa Bergabung', `${payload.new.student_name} masuk ujian`);
           } else if (payload.eventType === 'UPDATE') {
             setStudents(prev =>
               prev.map(s => s.id === payload.new.id ? payload.new : s)
             );
-            if (selectedStudent?.id === payload.new.id) {
-              setSelectedStudent(payload.new);
-            }
+            setSelectedStudent(prev => (prev?.id === payload.new.id ? payload.new : prev));
             if (payload.new.status === 'locked') {
-              addToast('violation', 'Siswa Terkunci', `${payload.new.student_name} telah dikunci otomatis`);
+              addToastRef.current('violation', 'Siswa Terkunci', `${payload.new.student_name} telah dikunci otomatis`);
               if (proctorAudioRef.current) {
                 playProctorNoticeChime();
               }
@@ -137,9 +198,9 @@ export default function DashboardPage() {
         },
         (payload) => {
           setViolations(prev => [payload.new, ...prev]);
-          const student = students.find(s => s.id === payload.new.student_session_id);
+          const student = studentsRef.current.find(s => s.id === payload.new.student_session_id);
           const studentName = student?.student_name || 'Siswa';
-          addToast(
+          addToastRef.current(
             'violation',
             `Pelanggaran: ${VIOLATION_LABELS[payload.new.type] || payload.new.type}`,
             `${studentName} — ${VIOLATION_LABELS[payload.new.type]}`
@@ -155,59 +216,7 @@ export default function DashboardPage() {
       supabase.removeChannel(studentChannel);
       supabase.removeChannel(violationChannel);
     };
-  }, [activeSession?.id]);
-
-  const fetchSessions = async () => {
-    try {
-      const res = await fetch('/api/sesi');
-      const data = await res.json();
-      if (data.sessions) {
-        setSessions(data.sessions);
-        const active = data.sessions.find(s => s.status === 'active');
-        if (active) setActiveSession(active);
-        else if (data.sessions.length > 0) setActiveSession(data.sessions[0]);
-      }
-    } catch (err) {
-      console.error('Fetch sessions error:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchStudents = async (sessionId) => {
-    try {
-      const res = await fetch(`/api/sesi/${sessionId}`);
-      const data = await res.json();
-      if (data.session?.student_sessions) {
-        setStudents(data.session.student_sessions);
-      }
-    } catch (err) {
-      console.error('Fetch students error:', err);
-    }
-  };
-
-  const fetchViolations = async (sessionId) => {
-    try {
-      const { data, error } = await supabase
-        .from('violations')
-        .select('*')
-        .eq('exam_session_id', sessionId)
-        .order('timestamp', { ascending: false })
-        .limit(100);
-
-      if (data) setViolations(data);
-    } catch (err) {
-      console.error('Fetch violations error:', err);
-    }
-  };
-
-  const addToast = useCallback((type, title, message) => {
-    const id = Date.now();
-    setToasts(prev => [...prev, { id, type, title, message }]);
-    setTimeout(() => {
-      setToasts(prev => prev.filter(t => t.id !== id));
-    }, 5000);
-  }, []);
+  }, [activeSession?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Single student reset / unlock
   const handleResetStudent = async (studentSessionId) => {
@@ -373,10 +382,8 @@ export default function DashboardPage() {
 
   // Live session countdown for teacher
   useEffect(() => {
-    if (!activeSession || activeSession.status !== 'active') {
-      setSessionRemainingSeconds(null);
-      return;
-    }
+    // Timer hanya ditampilkan saat sesi aktif, jadi tidak perlu mereset state di sini
+    if (!activeSession || activeSession.status !== 'active') return;
 
     const calcTime = () => {
       const start = new Date(activeSession.start_time || activeSession.created_at).getTime();
@@ -388,7 +395,7 @@ export default function DashboardPage() {
     calcTime();
     const interval = setInterval(calcTime, 1000);
     return () => clearInterval(interval);
-  }, [activeSession?.id, activeSession?.status, activeSession?.start_time, activeSession?.duration_minutes]);
+  }, [activeSession?.id, activeSession?.status, activeSession?.start_time, activeSession?.duration_minutes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tambah durasi ujian secara cepat (+5 / +10 menit)
   const handleExtendDuration = async (extraMinutes) => {

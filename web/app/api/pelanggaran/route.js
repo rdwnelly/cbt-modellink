@@ -1,26 +1,32 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 
+const VALID_TYPES = [
+  'tab_switch', 'app_switch', 'exit_fullscreen',
+  'split_screen', 'copy_paste', 'text_search',
+  'screen_capture', 'window_resize', 'other',
+];
+const VALID_DEVICES = ['web', 'android', 'ios'];
+const MAX_BATCH_SIZE = 200;
+
+function cleanDescription(description) {
+  return description ? String(description).slice(0, 500) : null;
+}
+
 // POST: Catat pelanggaran baru
 export async function POST(request) {
   try {
     const body = await request.json();
     const { studentSessionId, examSessionId, type, description, deviceType } = body;
 
-    if (!studentSessionId || !examSessionId || !type) {
+    if (!studentSessionId || !type) {
       return NextResponse.json(
         { error: 'Data pelanggaran tidak lengkap.' },
         { status: 400 }
       );
     }
 
-    const validTypes = [
-      'tab_switch', 'app_switch', 'exit_fullscreen',
-      'split_screen', 'copy_paste', 'text_search',
-      'screen_capture', 'window_resize', 'other'
-    ];
-
-    if (!validTypes.includes(type)) {
+    if (!VALID_TYPES.includes(type)) {
       return NextResponse.json(
         { error: 'Jenis pelanggaran tidak valid.' },
         { status: 400 }
@@ -29,15 +35,31 @@ export async function POST(request) {
 
     const supabase = createAdminClient();
 
+    // Pastikan sesi siswa valid; exam_session_id selalu diambil dari database, bukan dari klien
+    const { data: ownerSession } = await supabase
+      .from('student_sessions')
+      .select('id, exam_session_id, status')
+      .eq('id', studentSessionId)
+      .maybeSingle();
+
+    if (!ownerSession || (examSessionId && ownerSession.exam_session_id !== examSessionId)) {
+      return NextResponse.json({ error: 'Sesi siswa tidak ditemukan.' }, { status: 404 });
+    }
+
+    // Sesi yang sudah selesai tidak perlu menambah hitungan pelanggaran lagi
+    if (ownerSession.status === 'completed') {
+      return NextResponse.json({ violation: null, locked: false });
+    }
+
     // Insert pelanggaran
     const { data: violation, error } = await supabase
       .from('violations')
       .insert({
         student_session_id: studentSessionId,
-        exam_session_id: examSessionId,
+        exam_session_id: ownerSession.exam_session_id,
         type,
-        description: description || null,
-        device_type: deviceType || 'web',
+        description: cleanDescription(description),
+        device_type: VALID_DEVICES.includes(deviceType) ? deviceType : 'web',
         timestamp: new Date().toISOString(),
         synced: true,
       })
@@ -106,20 +128,54 @@ export async function PUT(request) {
       );
     }
 
+    if (violations.length > MAX_BATCH_SIZE) {
+      return NextResponse.json(
+        { error: `Maksimal ${MAX_BATCH_SIZE} pelanggaran per sinkronisasi.` },
+        { status: 400 }
+      );
+    }
+
     const supabase = createAdminClient();
+
+    // Validasi setiap sesi siswa dan ambil exam_session_id resmi dari database
+    const sessionIds = [...new Set(violations.map(v => v?.studentSessionId).filter(Boolean))];
+    if (sessionIds.length === 0) {
+      return NextResponse.json({ error: 'Data pelanggaran tidak valid.' }, { status: 400 });
+    }
+
+    const { data: ownerSessions } = await supabase
+      .from('student_sessions')
+      .select('id, exam_session_id')
+      .in('id', sessionIds);
+
+    const examBySession = new Map((ownerSessions || []).map(s => [s.id, s.exam_session_id]));
+    const now = Date.now();
+
+    const rows = violations
+      .filter(v => v && examBySession.has(v.studentSessionId) && VALID_TYPES.includes(v.type))
+      .map(v => {
+        const ts = new Date(v.timestamp);
+        // Tolak timestamp yang tidak valid atau berada di masa depan
+        const timestamp = Number.isNaN(ts.getTime()) || ts.getTime() > now ? new Date(now) : ts;
+        return {
+          student_session_id: v.studentSessionId,
+          exam_session_id: examBySession.get(v.studentSessionId),
+          type: v.type,
+          description: cleanDescription(v.description),
+          device_type: VALID_DEVICES.includes(v.deviceType) ? v.deviceType : 'web',
+          timestamp: timestamp.toISOString(),
+          synced: true,
+        };
+      });
+
+    if (rows.length === 0) {
+      return NextResponse.json({ count: 0, synced: true });
+    }
 
     const { data, error } = await supabase
       .from('violations')
-      .insert(violations.map(v => ({
-        student_session_id: v.studentSessionId,
-        exam_session_id: v.examSessionId,
-        type: v.type,
-        description: v.description || null,
-        device_type: v.deviceType || 'web',
-        timestamp: v.timestamp || new Date().toISOString(),
-        synced: true,
-      })))
-      .select();
+      .insert(rows)
+      .select('id');
 
     if (error) {
       console.error('Batch violation error:', error);

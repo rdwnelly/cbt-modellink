@@ -187,9 +187,13 @@ export function debounce(fn, delay = 300) {
  */
 export function generateCode(length = 6) {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  // Gunakan CSPRNG agar kode ujian & token buka kunci tidak dapat ditebak
+  const bytes = new Uint8Array(length);
+  globalThis.crypto.getRandomValues(bytes);
   let code = '';
   for (let i = 0; i < length; i++) {
-    code += chars.charAt(Math.floor(Math.random() * chars.length));
+    // 256 habis dibagi 32, sehingga distribusinya tetap merata
+    code += chars.charAt(bytes[i] % chars.length);
   }
   return code;
 }

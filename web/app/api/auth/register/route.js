@@ -1,31 +1,22 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { requireStaff } from '@/lib/auth';
 
 export async function POST(request) {
   try {
-    // Check the request is from an admin
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
-    }
-
-    const { data: adminProfile } = await supabase
-      .from('profiles')
-      .select('role, school_id')
-      .eq('id', user.id)
-      .single();
-
-    if (!adminProfile || adminProfile.role !== 'admin') {
-      return NextResponse.json({ error: 'Hanya admin yang dapat menambah pengguna.' }, { status: 403 });
-    }
+    // Hanya admin aktif yang boleh menambah pengguna
+    const auth = await requireStaff(request, { adminOnly: true });
+    if (auth.error) return auth.error;
+    const adminProfile = auth.profile;
 
     const { fullName, email, password, role } = await request.json();
 
     if (!fullName || !email || !password) {
       return NextResponse.json({ error: 'Semua field wajib diisi.' }, { status: 400 });
+    }
+
+    if (String(password).length < 6) {
+      return NextResponse.json({ error: 'Kata sandi minimal 6 karakter.' }, { status: 400 });
     }
 
     if (!['guru', 'admin'].includes(role)) {

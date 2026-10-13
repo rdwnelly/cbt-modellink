@@ -86,10 +86,6 @@ export default function KelasPage() {
     }, 4000);
   };
 
-  useEffect(() => {
-    fetchInitialData();
-  }, []);
-
   const fetchInitialData = async () => {
     try {
       setLoading(true);
@@ -126,6 +122,13 @@ export default function KelasPage() {
       console.error('Error fetching classes:', err);
     }
   };
+
+  // Muat data saat halaman dibuka
+  useEffect(() => {
+    // Pemuatan data awal dari server (setState utama terjadi setelah await)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchInitialData();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Currently active drawer class object
   const activeClass = useMemo(() => {

@@ -101,6 +101,8 @@ export default function KartuUjianCard({
     if (leftLogoType === 'none') return <div style={{ width: '56px', height: '56px' }} />;
     if (leftLogoType === 'custom' && customLeftLogoUrl) {
       return (
+        // Data URL / URL logo kustom untuk cetak; next/image tidak mendukung sumber ini tanpa konfigurasi
+        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={customLeftLogoUrl}
           alt="Logo Sekolah Kiri"
@@ -119,6 +121,8 @@ export default function KartuUjianCard({
     if (rightLogoType === 'none') return <div style={{ width: '56px', height: '56px' }} />;
     if (rightLogoType === 'custom' && customRightLogoUrl) {
       return (
+        // Data URL / URL logo kustom untuk cetak; next/image tidak mendukung sumber ini tanpa konfigurasi
+        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={customRightLogoUrl}
           alt="Logo Sekolah Kanan"
@@ -295,6 +299,8 @@ export default function KartuUjianCard({
                 }}
               >
                 {qrDataUrl ? (
+                  // Data URL / URL logo kustom untuk cetak; next/image tidak mendukung sumber ini tanpa konfigurasi
+                  // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={qrDataUrl}
                     alt="QR Masuk Ujian"
@@ -357,6 +363,8 @@ export default function KartuUjianCard({
           >
             {signatureMode === 'blue_ink' && <SignatureSVG width={105} height={44} />}
             {signatureMode === 'custom' && customSignatureUrl && (
+              // Data URL / URL logo kustom untuk cetak; next/image tidak mendukung sumber ini tanpa konfigurasi
+              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={customSignatureUrl}
                 alt="Tanda Tangan"

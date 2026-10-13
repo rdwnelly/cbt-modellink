@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { requireStaff } from '@/lib/auth';
 
 // GET: Ambil data lengkap untuk pencetakan Kartu Peserta Ujian
 export async function GET(request) {
@@ -9,39 +9,11 @@ export async function GET(request) {
     const classId = searchParams.get('classId');
     const sessionId = searchParams.get('sessionId');
 
+    // 1. Hanya guru / admin yang boleh mengakses data siswa untuk kartu ujian
+    const auth = await requireStaff(request);
+    if (auth.error) return auth.error;
+    const { schoolId } = auth;
     const adminSupabase = createAdminClient();
-
-    // 1. Dapatkan user session jika ada
-    let schoolId = null;
-    let userRole = 'guru';
-
-    try {
-      const supabase = await createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data: profile } = await adminSupabase
-          .from('profiles')
-          .select('school_id, role, full_name')
-          .eq('id', user.id)
-          .single();
-        if (profile?.school_id) {
-          schoolId = profile.school_id;
-          userRole = profile.role;
-        }
-      }
-    } catch (e) {
-      // Fallback
-    }
-
-    // Jika schoolId belum ada (misal session cookie lokal), ambil sekolah pertama
-    if (!schoolId) {
-      const { data: defaultSchool } = await adminSupabase
-        .from('schools')
-        .select('id')
-        .limit(1)
-        .single();
-      schoolId = defaultSchool?.id || 'a0000000-0000-0000-0000-000000000001';
-    }
 
     // 2. Ambil data sekolah & settings
     const { data: school } = await adminSupabase
@@ -51,18 +23,21 @@ export async function GET(request) {
       .single();
 
     // 3. Ambil daftar kelas di sekolah
-    const { data: classes = [] } = await adminSupabase
+    const { data: classesData } = await adminSupabase
       .from('classes')
       .select('id, name, grade, academic_year')
       .eq('school_id', schoolId)
       .order('name');
 
     // 4. Ambil daftar sesi ujian di sekolah
-    const { data: sessions = [] } = await adminSupabase
+    const { data: sessionsData } = await adminSupabase
       .from('exam_sessions')
       .select('id, title, exam_code, class_ids, start_time')
       .eq('school_id', schoolId)
       .order('created_at', { ascending: false });
+
+    const classes = classesData || [];
+    const sessions = sessionsData || [];
 
     // 5. Ambil data siswa
     let studentQuery = adminSupabase
@@ -75,7 +50,8 @@ export async function GET(request) {
       studentQuery = studentQuery.eq('class_id', classId);
     }
 
-    let { data: rawStudents = [] } = await studentQuery;
+    const { data: studentsData } = await studentQuery;
+    let rawStudents = studentsData || [];
 
     // Jika filter berdasarkan sessionId dipilih dan ada batasan class_ids
     let activeSession = null;
@@ -153,7 +129,7 @@ export async function GET(request) {
   } catch (error) {
     console.error('Error generating kartu ujian data:', error);
     return NextResponse.json(
-      { error: 'Gagal memuat data kartu peserta ujian: ' + error.message },
+      { error: 'Gagal memuat data kartu peserta ujian.' },
       { status: 500 }
     );
   }

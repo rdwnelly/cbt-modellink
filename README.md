@@ -8,14 +8,14 @@ Aplikasi ujian daring (**Computer Based Test**) berbasis web dan Android yang me
 
 ```
 cbt-modellink/
-├── web/                  # Next.js 15 (App Router) Web Application
+├── web/                  # Next.js 16 (App Router) Web Application
 │   ├── app/              # Halaman, Layout & API Routes
 │   │   ├── (auth)/       # Login Guru/Admin & Masuk Ujian Siswa
 │   │   ├── guru/         # Live Dashboard, Manajemen Sesi, Laporan Pelanggaran
 │   │   ├── admin/        # Manajemen Pengguna (Guru/Siswa), Kelas
 │   │   ├── ujian/        # Halaman Ujian Siswa Web (Fullscreen, Anti-cheat)
 │   │   └── api/          # REST API endpoints (Auth, Sesi, Pelanggaran, Token)
-│   └── lib/              # Supabase Client, SSR utilities, Helpers
+│   └── lib/              # Supabase Client, otorisasi API (auth.js), Helpers
 │
 ├── mobile/               # React Native (Expo) Android Application
 │   ├── src/
@@ -26,7 +26,7 @@ cbt-modellink/
 │   └── android-native/   # Modul Java native untuk Android LockTask
 │
 ├── supabase/             # Konfigurasi Database & Auth
-│   ├── migrations/       # Skema database lengkap (001_initial_schema.sql)
+│   ├── migrations/       # Skema database & RLS (001 – 004, jalankan berurutan)
 │   ├── seed.sql          # Seed data demo (Sekolah, Kelas, Siswa)
 │   └── config.toml       # Konfigurasi Supabase local CLI
 │
@@ -39,7 +39,7 @@ cbt-modellink/
 ## ⚡ Panduan Menjalankan Proyek
 
 ### 1. Database (Supabase)
-1. Salin isi file `supabase/migrations/001_initial_schema.sql` ke **SQL Editor** pada dashboard proyek Supabase Anda (atau gunakan Supabase CLI: `supabase db push`).
+1. Jalankan seluruh file di `supabase/migrations/` **secara berurutan** (`001` → `004`) pada **SQL Editor** dashboard Supabase (atau gunakan Supabase CLI: `supabase db push`). Migrasi `004` wajib untuk keamanan: menutup celah siswa membuka kunci sesinya sendiri dan mengaktifkan pengawasan realtime lintas guru.
 2. Masukkan data awal dengan menjalankan script `supabase/seed.sql`.
 3. Aktifkan **Anonymous Sign-Ins** di Supabase Dashboard: `Authentication > Providers > Anonymous Sign-Ins`.
 4. Aktifkan **Realtime** untuk tabel `student_sessions`, `violations`, dan `exam_sessions`.
@@ -77,8 +77,8 @@ Buka browser di: `http://localhost:3000`
 
 **Akun Administrator Resmi:**
 - **Email**: `superadmin@gmail.com`
-- **Kata Sandi**: `superadmin123`
-- *Catatan: Akun demo bawaan (guru & siswa) telah dibersihkan.*
+- **Kata Sandi**: diberikan terpisah oleh pengelola sistem (tidak dicantumkan di repositori).
+- *Segera ganti kata sandi Super Admin melalui menu Manajemen Pengguna setelah login pertama.*
 
 ### 3. Mobile Android App (React Native / Expo)
 ```bash

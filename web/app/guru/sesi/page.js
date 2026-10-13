@@ -95,10 +95,6 @@ export default function SesiPage() {
     }, 4000);
   };
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
   const fetchData = async () => {
     setLoading(true);
     try {
@@ -123,6 +119,13 @@ export default function SesiPage() {
       setLoading(false);
     }
   };
+
+  // Muat data saat halaman dibuka
+  useEffect(() => {
+    // Pemuatan data awal dari server (setState utama terjadi setelah await)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchData();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // KPI Statistics
   const stats = useMemo(() => {

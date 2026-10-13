@@ -66,11 +66,6 @@ function KartuUjianContent() {
   // Tab accordion pengaturan aktif
   const [activeConfigTab, setActiveConfigTab] = useState('kop'); // 'kop' | 'format' | 'signature'
 
-  // Fetch data awal
-  useEffect(() => {
-    fetchKartuData();
-  }, [selectedClassId, selectedSessionId]);
-
   const fetchKartuData = async () => {
     try {
       setLoading(true);
@@ -106,6 +101,13 @@ function KartuUjianContent() {
       setLoading(false);
     }
   };
+
+  // Fetch data awal
+  useEffect(() => {
+    // Pemuatan data awal dari server (setState utama terjadi setelah await)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchKartuData();
+  }, [selectedClassId, selectedSessionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sesi ujian aktif yang dipilih
   const activeSession = useMemo(() => {
@@ -645,7 +647,7 @@ function KartuUjianContent() {
               <FileText className="w-12 h-12 text-gray-300 mx-auto mb-3" />
               <h3 className="font-bold text-base text-gray-700">Tidak ada siswa yang dipilih</h3>
               <p className="text-xs text-gray-500 max-w-md mx-auto mt-1 mb-4">
-                Pilih setidaknya satu siswa dari daftar atau centang "Pilih Semua" untuk menampilkan dan mencetak kartu ujian.
+                Pilih setidaknya satu siswa dari daftar atau centang &ldquo;Pilih Semua&rdquo; untuk menampilkan dan mencetak kartu ujian.
               </p>
               <button
                 type="button"

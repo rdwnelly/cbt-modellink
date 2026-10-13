@@ -1,30 +1,26 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { requireStaff, DEFAULT_SCHOOL_ID } from '@/lib/auth';
 import { generateCode } from '@/lib/utils';
 
-async function getAuthUser(request) {
-  const admin = createAdminClient();
-  const authHeader = request?.headers?.get('authorization');
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.substring(7);
-    const { data: userData } = await admin.auth.getUser(token);
-    if (userData?.user) return userData.user;
-  }
+// Pastikan sesi ujian berada di sekolah yang sama dengan guru / admin pemanggil
+async function findExamInSchool(admin, examSessionId, schoolId) {
+  const { data: exam } = await admin
+    .from('exam_sessions')
+    .select('id, school_id')
+    .eq('id', examSessionId)
+    .maybeSingle();
 
-  const supabase = await createClient();
-  const { data: userData } = await supabase.auth.getUser();
-  return userData?.user || null;
+  if (!exam || (exam.school_id || DEFAULT_SCHOOL_ID) !== schoolId) return null;
+  return exam;
 }
 
 // GET: Daftar token untuk sesi ujian
 export async function GET(request) {
   try {
-    const user = await getAuthUser(request);
-
-    if (!user) {
-      return NextResponse.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
-    }
+    const auth = await requireStaff(request);
+    if (auth.error) return auth.error;
+    const { user, schoolId } = auth;
 
     const admin = createAdminClient();
     const { searchParams } = new URL(request.url);
@@ -36,6 +32,9 @@ export async function GET(request) {
       .order('created_at', { ascending: false });
 
     if (examSessionId) {
+      if (!(await findExamInSchool(admin, examSessionId, schoolId))) {
+        return NextResponse.json({ error: 'Sesi ujian tidak ditemukan.' }, { status: 404 });
+      }
       query = query.eq('exam_session_id', examSessionId);
     } else {
       query = query.eq('teacher_id', user.id);
@@ -58,11 +57,9 @@ export async function GET(request) {
 // POST: Generate token baru
 export async function POST(request) {
   try {
-    const user = await getAuthUser(request);
-
-    if (!user) {
-      return NextResponse.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
-    }
+    const auth = await requireStaff(request);
+    if (auth.error) return auth.error;
+    const { user, schoolId } = auth;
 
     const admin = createAdminClient();
     const { examSessionId, studentSessionId, type, expiresInMinutes } = await request.json();
@@ -82,9 +79,27 @@ export async function POST(request) {
       );
     }
 
+    if (!(await findExamInSchool(admin, examSessionId, schoolId))) {
+      return NextResponse.json({ error: 'Sesi ujian tidak ditemukan.' }, { status: 404 });
+    }
+
+    if (studentSessionId) {
+      const { data: studentSession } = await admin
+        .from('student_sessions')
+        .select('id')
+        .eq('id', studentSessionId)
+        .eq('exam_session_id', examSessionId)
+        .maybeSingle();
+
+      if (!studentSession) {
+        return NextResponse.json({ error: 'Sesi siswa tidak ditemukan pada ujian ini.' }, { status: 404 });
+      }
+    }
+
+    const validMinutes = Math.max(1, Math.min(1440, parseInt(expiresInMinutes, 10) || 10));
     const code = generateCode(8);
     const expiresAt = new Date();
-    expiresAt.setMinutes(expiresAt.getMinutes() + (expiresInMinutes || 10));
+    expiresAt.setMinutes(expiresAt.getMinutes() + validMinutes);
 
     const { data: token, error } = await admin
       .from('tokens')

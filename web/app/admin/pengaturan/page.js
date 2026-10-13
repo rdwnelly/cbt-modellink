@@ -69,10 +69,6 @@ export default function PengaturanPage() {
 
   const [initialData, setInitialData] = useState(null);
 
-  useEffect(() => {
-    fetchSettings();
-  }, []);
-
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
@@ -104,6 +100,13 @@ export default function PengaturanPage() {
       setLoading(false);
     }
   };
+
+  // Muat data saat halaman dibuka
+  useEffect(() => {
+    // Pemuatan data awal dari server (setState utama terjadi setelah await)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchSettings();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const updateSetting = (key, value) => {
     setFormData((prev) => {

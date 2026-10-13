@@ -25,17 +25,35 @@ import {
 } from '@/lib/audio';
 import styles from './page.module.css';
 
+// Baca data JSON dari localStorage dengan aman (tidak tersedia saat render di server)
+function readStoredJson(key) {
+  if (typeof window === 'undefined') return null;
+  try {
+    const stored = localStorage.getItem(key);
+    return stored ? JSON.parse(stored) : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function UjianPage() {
   const params = useParams();
   const sessionId = params.sessionId;
 
-  const [sessionData, setSessionData] = useState(null);
+  // Data sesi dari cache lokal untuk render cepat; data resmi tetap diambil dari server
+  const [sessionData, setSessionData] = useState(() => readStoredJson(`exam_session_${sessionId}`));
   const [status, setStatus] = useState('loading'); // loading, active, locked, completed, error
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [warning, setWarning] = useState(null);
   const [violationCount, setViolationCount] = useState(0);
-  const [maxViolations, setMaxViolations] = useState(5);
-  const [offlineQueue, setOfflineQueue] = useState([]);
+  const [maxViolations, setMaxViolations] = useState(
+    () => readStoredJson(`exam_session_${sessionId}`)?.securityPolicy?.max_violations || 5
+  );
+  // Antrean pelanggaran offline dipulihkan dari localStorage (misal halaman dimuat ulang saat offline)
+  const [offlineQueue, setOfflineQueue] = useState(() => {
+    const stored = readStoredJson(`offline_violations_${sessionId}`);
+    return Array.isArray(stored) ? stored : [];
+  });
   const [isOnline, setIsOnline] = useState(true);
   const [unlockToken, setUnlockToken] = useState('');
   const [submittingToken, setSubmittingToken] = useState(false);
@@ -48,11 +66,15 @@ export default function UjianPage() {
   const iframeRef = useRef(null);
   const containerRef = useRef(null);
   const warningTimeoutRef = useRef(null);
+  const hasExpiredRef = useRef(false);
+  const isSyncingRef = useRef(false);
+  const extraTimeRef = useRef(null);
 
-  // Fetch session data
-  useEffect(() => {
-    fetchSessionData();
-  }, [sessionId]);
+  // Ref ke fungsi terbaru agar event listener yang dipasang sekali tidak memakai closure usang
+  const reportViolationRef = useRef(() => {});
+  const syncOfflineQueueRef = useRef(() => {});
+  const handleTimeExpiredRef = useRef(() => {});
+  const showWarningRef = useRef(() => {});
 
   // Setup violation detection
   useEffect(() => {
@@ -68,7 +90,7 @@ export default function UjianPage() {
     // 1. Tab Switch / Visibility Change Detection (Sangat akurat untuk ganti tab/minimize/split)
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        reportViolation('tab_switch', 'Siswa meninggalkan tab ujian');
+        reportViolationRef.current('tab_switch', 'Siswa meninggalkan tab ujian');
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -104,7 +126,7 @@ export default function UjianPage() {
 
         // Untuk desktop: jika window benar-benar tidak memiliki fokus dan dokumen tidak aktif
         if (!document.hasFocus()) {
-          reportViolation('tab_switch', 'Jendela ujian kehilangan fokus');
+          reportViolationRef.current('tab_switch', 'Jendela ujian kehilangan fokus');
         }
       }, 300);
     };
@@ -149,7 +171,7 @@ export default function UjianPage() {
           }
 
           // Siswa benar-benar keluar dari mode fullscreen
-          reportViolation('exit_fullscreen', 'Siswa keluar dari mode layar penuh');
+          reportViolationRef.current('exit_fullscreen', 'Siswa keluar dari mode layar penuh');
         }, 700);
       } else {
         clearTimeout(fullscreenTimeout);
@@ -193,13 +215,13 @@ export default function UjianPage() {
           const screenW = window.screen.availWidth || window.screen.width || currentWidth;
           const isSplitScreen = currentWidth < screenW * 0.7;
           if (isSplitScreen && !document.hidden) {
-            reportViolation('window_resize', 'Mode layar terpisah (split-screen) terdeteksi');
+            reportViolationRef.current('window_resize', 'Mode layar terpisah (split-screen) terdeteksi');
           }
           return;
         }
 
         // Di desktop (PC / laptop): laporkan jika ukuran jendela diubah tanpa fullscreen
-        reportViolation('window_resize', 'Ukuran jendela diubah');
+        reportViolationRef.current('window_resize', 'Ukuran jendela diubah');
       }, 400);
     };
     window.addEventListener('resize', handleResize);
@@ -219,13 +241,13 @@ export default function UjianPage() {
     const handleCopy = (e) => {
       if (!sessionData?.securityPolicy?.allow_copy_paste) {
         e.preventDefault();
-        reportViolation('copy_paste', 'Upaya menyalin teks');
+        reportViolationRef.current('copy_paste', 'Upaya menyalin teks');
       }
     };
     const handlePaste = (e) => {
       if (!sessionData?.securityPolicy?.allow_copy_paste) {
         e.preventDefault();
-        reportViolation('copy_paste', 'Upaya menempel teks');
+        reportViolationRef.current('copy_paste', 'Upaya menempel teks');
       }
     };
     document.addEventListener('copy', handleCopy, true);
@@ -246,7 +268,7 @@ export default function UjianPage() {
         if (window.getSelection) {
           window.getSelection().removeAllRanges();
         }
-        reportViolation('copy_paste', 'Percobaan penekanan lama (long-press) / menu konteks pada soal');
+        reportViolationRef.current('copy_paste', 'Percobaan penekanan lama (long-press) / menu konteks pada soal');
       }
     };
     document.addEventListener('contextmenu', handleContextMenu, true);
@@ -313,7 +335,7 @@ export default function UjianPage() {
           if (window.getSelection) {
             window.getSelection().removeAllRanges();
           }
-          reportViolation('copy_paste', 'Percobaan penekanan lama (long-press) untuk geser kursor atau salin teks soal');
+          reportViolationRef.current('copy_paste', 'Percobaan penekanan lama (long-press) untuk geser kursor atau salin teks soal');
         }
       }, 350);
     };
@@ -352,7 +374,7 @@ export default function UjianPage() {
       if ((e.ctrlKey || e.metaKey) && ['c', 'v', 'x', 'a'].includes(e.key.toLowerCase())) {
         if (!sessionData?.securityPolicy?.allow_copy_paste) {
           e.preventDefault();
-          reportViolation('copy_paste', `Pintasan keyboard: Ctrl+${e.key.toUpperCase()}`);
+          reportViolationRef.current('copy_paste', `Pintasan keyboard: Ctrl+${e.key.toUpperCase()}`);
         }
       }
       // Prevent F12 (DevTools)
@@ -369,8 +391,8 @@ export default function UjianPage() {
 
     // 9. Online/Offline Detection
     const handleOnline = () => {
+      // Sinkronisasi antrean dipicu oleh effect offlineQueue/isOnline
       setIsOnline(true);
-      syncOfflineQueue();
     };
     const handleOffline = () => {
       setIsOnline(false);
@@ -439,20 +461,8 @@ export default function UjianPage() {
 
   const fetchSessionData = async () => {
     try {
-      // 1. Coba baca dari localStorage dulu untuk render cepat
-      let localData = null;
-      try {
-        const stored = localStorage.getItem(`exam_session_${sessionId}`);
-        if (stored) {
-          localData = JSON.parse(stored);
-          setSessionData(localData);
-          if (localData.securityPolicy?.max_violations) {
-            setMaxViolations(localData.securityPolicy.max_violations);
-          }
-        }
-      } catch (e) {
-        console.warn('LocalStorage read error:', e);
-      }
+      // 1. Data cache lokal sudah dipakai sebagai state awal untuk render cepat
+      const localData = readStoredJson(`exam_session_${sessionId}`);
 
       // 2. Selalu fetch dari API server untuk data resmi terkini
       const res = await fetch(`/api/ujian/${sessionId}`);
@@ -466,6 +476,7 @@ export default function UjianPage() {
       }
 
       setSessionData(data);
+      extraTimeRef.current = Number(data.extraTimeMinutes || 0);
       if (data.securityPolicy?.max_violations) {
         setMaxViolations(data.securityPolicy.max_violations);
       }
@@ -480,7 +491,7 @@ export default function UjianPage() {
         setRemainingSeconds(left);
 
         if (left <= 0 && data.status !== 'completed') {
-          handleTimeExpired();
+          handleTimeExpiredRef.current();
           return;
         }
       }
@@ -503,8 +514,7 @@ export default function UjianPage() {
     } catch (err) {
       console.error('Fetch session error:', err);
       // Jika ada data local, tetap izinkan lanjut
-      const stored = typeof window !== 'undefined' ? localStorage.getItem(`exam_session_${sessionId}`) : null;
-      if (stored) {
+      if (readStoredJson(`exam_session_${sessionId}`)) {
         setStatus('active');
       } else {
         setStatus('error');
@@ -544,19 +554,17 @@ export default function UjianPage() {
           const left = Math.max(0, Math.floor((end - serverNow) / 1000));
 
           // Deteksi apakah baru saja diberi tambahan waktu kompensasi
-          setSessionData(prev => {
-            const prevExtra = Number(prev?.extraTimeMinutes || 0);
-            const currentExtra = Number(data.extraTimeMinutes || 0);
-            if (currentExtra > prevExtra) {
-              const diff = currentExtra - prevExtra;
-              showWarning('other', `Guru telah memberikan tambahan waktu kompensasi +${diff} menit!`);
-            }
-            return { ...prev, ...data };
-          });
+          const currentExtra = Number(data.extraTimeMinutes || 0);
+          if (extraTimeRef.current !== null && currentExtra > extraTimeRef.current) {
+            const diff = currentExtra - extraTimeRef.current;
+            showWarningRef.current('other', `Guru telah memberikan tambahan waktu kompensasi +${diff} menit!`);
+          }
+          extraTimeRef.current = currentExtra;
+          setSessionData(prev => ({ ...prev, ...data }));
 
           setRemainingSeconds(left);
           if (left <= 0 && status !== 'completed') {
-            handleTimeExpired();
+            handleTimeExpiredRef.current();
           }
         }
       } catch (err) {
@@ -572,7 +580,7 @@ export default function UjianPage() {
     if (status !== 'active' || remainingSeconds === null) return;
 
     if (remainingSeconds <= 0) {
-      handleTimeExpired();
+      handleTimeExpiredRef.current();
       return;
     }
 
@@ -585,13 +593,13 @@ export default function UjianPage() {
         if (next === 300 && !hasWarned5MinRef.current) {
           hasWarned5MinRef.current = true;
           playTimeWarningSound();
-          showWarning('other', 'Perhatian: Waktu ujian tersisa 5 menit lagi!');
+          showWarningRef.current('other', 'Perhatian: Waktu ujian tersisa 5 menit lagi!');
         }
 
         // Waktu habis -> Auto-lock / selesaikan ujian
         if (next <= 0) {
           clearInterval(timerInterval);
-          handleTimeExpired();
+          handleTimeExpiredRef.current();
           return 0;
         }
 
@@ -603,6 +611,9 @@ export default function UjianPage() {
   }, [status, remainingSeconds]);
 
   const handleTimeExpired = async () => {
+    // Cegah pemanggilan ganda (timer, polling, dan fetch awal bisa memicu bersamaan)
+    if (hasExpiredRef.current) return;
+    hasExpiredRef.current = true;
     playTimeExpiredSound();
     setStatus('completed');
     try {
@@ -644,17 +655,18 @@ export default function UjianPage() {
     }
     lastViolationTimeRef.current = now;
 
-    // Tambah violation count lokal
+    // Tambah violation count lokal (kunci lokal hanya jika kebijakan auto-lock aktif)
+    const autoLock = sessionData?.securityPolicy?.auto_lock_on_limit ?? true;
     setViolationCount(prev => {
       const newCount = prev + 1;
-      if (newCount >= maxViolations) {
+      if (autoLock && newCount >= maxViolations) {
         setStatus('locked');
       }
       return newCount;
     });
 
     // Tampilkan warning
-    showWarning(type);
+    showWarningRef.current(type);
 
     const violationData = {
       studentSessionId: sessionId,
@@ -688,30 +700,37 @@ export default function UjianPage() {
   }, [sessionId, sessionData, isOnline, maxViolations]);
 
   const syncOfflineQueue = async () => {
-    if (offlineQueue.length === 0) return;
+    const queued = offlineQueue;
+    if (queued.length === 0 || isSyncingRef.current) return;
+    isSyncingRef.current = true;
 
     try {
       const res = await fetch('/api/pelanggaran', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ violations: offlineQueue }),
+        body: JSON.stringify({ violations: queued }),
       });
 
       if (res.ok) {
-        setOfflineQueue([]);
+        // Hapus hanya item yang sudah terkirim; pelanggaran baru selama sinkronisasi tetap diantre
+        setOfflineQueue(prev => prev.slice(queued.length));
       }
     } catch (err) {
       // Will retry later
+    } finally {
+      isSyncingRef.current = false;
     }
   };
 
-  const showWarning = (type) => {
-    // 🔊 Bunyikan alarm peringatan & getaran khusus pada HP siswa
-    playViolationBeep();
+  const showWarning = (type, customMessage) => {
+    // 🔊 Alarm pelanggaran hanya untuk pelanggaran; pesan informasi (sisa waktu, tambahan waktu) tanpa alarm
+    if (!customMessage) {
+      playViolationBeep();
+    }
 
     setWarning({
       type,
-      message: VIOLATION_LABELS[type] || type,
+      message: customMessage || VIOLATION_LABELS[type] || type,
     });
 
     clearTimeout(warningTimeoutRef.current);
@@ -758,7 +777,7 @@ export default function UjianPage() {
         playUnlockSuccessSound();
         setTokenSuccess('Kunci berhasil dibuka! Melanjutkan ujian...');
         setTimeout(() => {
-          setStatus('active');
+          setStatus(data.tokenType === 'exit' ? 'completed' : 'active');
           setViolationCount(0);
           setUnlockToken('');
           setTokenSuccess('');
@@ -770,6 +789,39 @@ export default function UjianPage() {
       setSubmittingToken(false);
     }
   };
+
+  // Selalu arahkan ref ke versi fungsi terbaru setelah setiap render
+  useEffect(() => {
+    reportViolationRef.current = reportViolation;
+    syncOfflineQueueRef.current = syncOfflineQueue;
+    handleTimeExpiredRef.current = handleTimeExpired;
+    showWarningRef.current = showWarning;
+  });
+
+  // Fetch session data
+  useEffect(() => {
+    hasExpiredRef.current = false;
+    // Seluruh setState di fetchSessionData terjadi setelah await (bukan sinkron di dalam effect)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchSessionData();
+  }, [sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Simpan antrean offline ke localStorage & sinkronkan begitu kembali online
+  useEffect(() => {
+    try {
+      if (offlineQueue.length > 0) {
+        localStorage.setItem(`offline_violations_${sessionId}`, JSON.stringify(offlineQueue));
+      } else {
+        localStorage.removeItem(`offline_violations_${sessionId}`);
+      }
+    } catch (e) {
+      // Abaikan error kuota
+    }
+
+    if (offlineQueue.length > 0 && isOnline) {
+      syncOfflineQueueRef.current();
+    }
+  }, [offlineQueue, isOnline, sessionId]);
 
   // Determine Google Form URL
   const getFormUrl = () => {

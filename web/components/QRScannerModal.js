@@ -8,19 +8,22 @@ export default function QRScannerModal({ isOpen, onClose, onScanSuccess }) {
   const [scanning, setScanning] = useState(false);
   const scannerRef = useRef(null);
   const isStartedRef = useRef(false);
+  // Ref ke handler terbaru agar callback kamera tidak memakai closure usang
+  const onDecodedRef = useRef(() => {});
 
   useEffect(() => {
     if (!isOpen) return;
 
     let html5QrCodeInstance = null;
-    setCameraError('');
-    setScanning(true);
+    let cancelled = false;
 
     const startScanner = async () => {
+      setCameraError('');
+      setScanning(true);
       try {
         const { Html5Qrcode } = await import('html5-qrcode');
 
-        if (!document.getElementById('qr-reader')) return;
+        if (cancelled || !document.getElementById('qr-reader')) return;
 
         html5QrCodeInstance = new Html5Qrcode('qr-reader');
         scannerRef.current = html5QrCodeInstance;
@@ -36,15 +39,22 @@ export default function QRScannerModal({ isOpen, onClose, onScanSuccess }) {
           config,
           (decodedText) => {
             // Berhasil scan!
-            handleDecodedText(decodedText);
+            onDecodedRef.current(decodedText);
           },
-          (errorMessage) => {
+          () => {
             // Parsing frame error (normal jika belum ada QR di depan kamera)
           }
         );
 
         isStartedRef.current = true;
+
+        // Modal sudah ditutup saat kamera masih menyala -> matikan agar kamera tidak tertinggal aktif
+        if (cancelled) {
+          isStartedRef.current = false;
+          html5QrCodeInstance.stop().then(() => html5QrCodeInstance.clear()).catch(() => {});
+        }
       } catch (err) {
+        if (cancelled) return;
         console.warn('Gagal memulai scanner kamera:', err);
         setCameraError(
           'Tidak dapat mengakses kamera. Pastikan izin kamera telah diberikan di browser atau masukkan kode ujian secara manual.'
@@ -57,11 +67,13 @@ export default function QRScannerModal({ isOpen, onClose, onScanSuccess }) {
     const timeout = setTimeout(startScanner, 150);
 
     return () => {
+      cancelled = true;
       clearTimeout(timeout);
-      if (scannerRef.current && isStartedRef.current) {
-        scannerRef.current
+      const scanner = scannerRef.current;
+      if (scanner && isStartedRef.current) {
+        scanner
           .stop()
-          .then(() => scannerRef.current.clear())
+          .then(() => scanner.clear())
           .catch(() => {});
         isStartedRef.current = false;
       }
@@ -108,6 +120,10 @@ export default function QRScannerModal({ isOpen, onClose, onScanSuccess }) {
       onClose();
     }
   };
+
+  useEffect(() => {
+    onDecodedRef.current = handleDecodedText;
+  });
 
   if (!isOpen) return null;
 

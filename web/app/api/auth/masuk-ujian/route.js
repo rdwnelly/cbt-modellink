@@ -1,14 +1,15 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { detectDeviceType, generateNomorUjian } from '@/lib/utils';
+import { generateNomorUjian } from '@/lib/utils';
+import { DEFAULT_SCHOOL_ID } from '@/lib/auth';
 
 export async function POST(request) {
   try {
     const body = await request.json();
-    const examCode = (body.examCode || '').trim();
-    const studentName = (body.studentName || body.name || '').trim();
-    const studentClass = (body.studentClass || body.kelas || '').trim();
-    let studentNis = (body.studentNis || body.nis || body.nomorUjian || body.examNumber || '').trim();
+    const examCode = String(body.examCode || '').trim();
+    const studentName = String(body.studentName || body.name || '').trim();
+    const studentClass = String(body.studentClass || body.kelas || '').trim();
+    let studentNis = String(body.studentNis || body.nis || body.nomorUjian || body.examNumber || '').trim();
 
     // Jika Nomor Ujian belum diisi, otomatis buatkan Nomor Ujian resmi standar nasional
     if (!studentNis && studentName) {
@@ -18,6 +19,13 @@ export async function POST(request) {
     if (!examCode || !studentName || !studentClass) {
       return NextResponse.json(
         { error: 'Kode ujian, nama, dan kelas wajib diisi.' },
+        { status: 400 }
+      );
+    }
+
+    if (studentName.length > 100 || studentClass.length > 50 || studentNis.length > 30 || examCode.length > 12) {
+      return NextResponse.json(
+        { error: 'Data yang dimasukkan terlalu panjang.' },
         { status: 400 }
       );
     }
@@ -46,8 +54,8 @@ export async function POST(request) {
     }
 
     // 2. Buat anonymous user di Supabase Auth
-    const studentEmail = `student_${Date.now()}_${Math.random().toString(36).substring(2, 7)}@cbt.local`;
-    const studentPassword = `temp_${Date.now()}_${Math.random().toString(36).substring(2, 12)}`;
+    const studentEmail = `student_${Date.now()}_${crypto.randomUUID().slice(0, 8)}@cbt.local`;
+    const studentPassword = `temp_${crypto.randomUUID()}`;
 
     const { data: authData, error: authError } = await supabase.auth.admin.createUser({
       email: studentEmail,
@@ -70,8 +78,8 @@ export async function POST(request) {
 
     // 3. Detect device type dari user agent atau body
     const userAgent = request.headers.get('user-agent') || '';
-    let deviceType = body.deviceType || 'web';
-    if (!body.deviceType) {
+    let deviceType = ['web', 'android', 'ios'].includes(body.deviceType) ? body.deviceType : 'web';
+    if (deviceType === 'web' && !body.deviceType) {
       if (/android/i.test(userAgent)) deviceType = 'android';
       else if (/iPad|iPhone|iPod/.test(userAgent)) deviceType = 'ios';
     }
@@ -94,6 +102,8 @@ export async function POST(request) {
 
     if (sessionError) {
       console.error('Session error:', sessionError);
+      // Hapus akun auth siswa yang tidak jadi dipakai agar tidak menumpuk
+      await supabase.auth.admin.deleteUser(authData.user.id);
       // Jika siswa sudah terdaftar, coba ambil sesi existing
       if (sessionError.code === '23505') { // unique violation
         return NextResponse.json(
@@ -109,7 +119,7 @@ export async function POST(request) {
 
     // 4b. Sinkronkan data siswa ke tabel master students (agar langsung tampil di Manajemen Pengguna & Manajemen Kelas)
     try {
-      const schoolId = examSession.school_id || 'a0000000-0000-0000-0000-000000000001';
+      const schoolId = examSession.school_id || DEFAULT_SCHOOL_ID;
 
       // Cari ID kelas yang cocok
       let matchedClassId = null;

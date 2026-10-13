@@ -1,42 +1,39 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { requireStaff } from '@/lib/auth';
 
 // GET: Ambil daftar kelas terdaftar untuk dropdown pilihan siswa & administrasi
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const examCode = searchParams.get('examCode') || searchParams.get('code');
-    const schoolId = searchParams.get('schoolId');
 
     const supabase = createAdminClient();
 
-    let targetSchoolId = schoolId;
+    let targetSchoolId = null;
     let allowedClassIds = null;
 
-    // Jika ada kode ujian, prioritaskan kelas yang ditugaskan ke ujian tersebut
     if (examCode) {
+      // Akses publik (siswa): hanya kelas yang ditugaskan ke ujian aktif dengan kode tersebut
       const { data: exam } = await supabase
         .from('exam_sessions')
-        .select('id, school_id, class_ids')
+        .select('id, school_id, class_ids, status')
         .eq('exam_code', examCode.toUpperCase().trim())
-        .single();
+        .maybeSingle();
 
-      if (exam) {
-        targetSchoolId = exam.school_id;
-        if (Array.isArray(exam.class_ids) && exam.class_ids.length > 0) {
-          allowedClassIds = exam.class_ids;
-        }
+      if (!exam || !['active', 'paused'].includes(exam.status)) {
+        return NextResponse.json({ classes: [] });
       }
-    }
 
-    // Jika targetSchoolId belum ditentukan, ambil sekolah pertama yang aktif
-    if (!targetSchoolId) {
-      const { data: defaultSchool } = await supabase
-        .from('schools')
-        .select('id')
-        .limit(1)
-        .single();
-      targetSchoolId = defaultSchool?.id || 'a0000000-0000-0000-0000-000000000001';
+      targetSchoolId = exam.school_id;
+      if (Array.isArray(exam.class_ids) && exam.class_ids.length > 0) {
+        allowedClassIds = exam.class_ids;
+      }
+    } else {
+      // Tanpa kode ujian, data kelas & siswa hanya untuk guru / admin di sekolahnya sendiri
+      const auth = await requireStaff(request);
+      if (auth.error) return auth.error;
+      targetSchoolId = auth.schoolId;
     }
 
     // Query daftar kelas beserta siswa terdaftar

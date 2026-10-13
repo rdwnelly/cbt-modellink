@@ -1,52 +1,15 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-
-async function getAuthAdmin(request) {
-  const admin = createAdminClient();
-  let user = null;
-
-  const authHeader = request.headers.get('Authorization');
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.replace('Bearer ', '').trim();
-    const { data: userData } = await admin.auth.getUser(token);
-    user = userData?.user;
-  }
-
-  if (!user) {
-    const supabase = await createClient();
-    const { data: userData } = await supabase.auth.getUser();
-    user = userData?.user;
-  }
-
-  if (!user) return null;
-
-  const { data: profile } = await admin
-    .from('profiles')
-    .select('id, school_id, role, full_name, email')
-    .eq('id', user.id)
-    .single();
-
-  if (!profile || profile.role !== 'admin') {
-    return null;
-  }
-
-  return { user, profile };
-}
+import { requireStaff, DEFAULT_SCHOOL_ID, SUPERADMIN_EMAIL } from '@/lib/auth';
 
 // GET: Ambil seluruh daftar pengguna (Guru & Admin)
 export async function GET(request) {
   try {
-    const auth = await getAuthAdmin(request);
-    if (!auth) {
-      return NextResponse.json(
-        { error: 'Akses ditolak. Hanya administrator yang dapat mengelola pengguna.' },
-        { status: 403 }
-      );
-    }
+    const auth = await requireStaff(request, { adminOnly: true });
+    if (auth.error) return auth.error;
 
     const admin = createAdminClient();
-    const schoolId = auth.profile.school_id || 'a0000000-0000-0000-0000-000000000001';
+    const schoolId = auth.schoolId;
 
     // Ambil data profil
     const { data: profiles, error } = await admin
@@ -85,7 +48,7 @@ export async function GET(request) {
     const usersWithStats = (profiles || []).map(p => ({
       ...p,
       exam_session_count: sessionCountMap.get(p.id) || 0,
-      is_superadmin: p.email === 'superadmin@gmail.com',
+      is_superadmin: p.email === SUPERADMIN_EMAIL,
     }));
 
     return NextResponse.json({ users: usersWithStats });
@@ -98,13 +61,8 @@ export async function GET(request) {
 // POST: Buat akun Guru / Administrator baru
 export async function POST(request) {
   try {
-    const auth = await getAuthAdmin(request);
-    if (!auth) {
-      return NextResponse.json(
-        { error: 'Akses ditolak. Hanya administrator yang dapat menambah pengguna.' },
-        { status: 403 }
-      );
-    }
+    const auth = await requireStaff(request, { adminOnly: true });
+    if (auth.error) return auth.error;
 
     const body = await request.json();
     const fullName = (body.fullName || body.full_name || '').trim();
@@ -121,7 +79,7 @@ export async function POST(request) {
     }
 
     const admin = createAdminClient();
-    const schoolId = auth.profile.school_id || 'a0000000-0000-0000-0000-000000000001';
+    const schoolId = auth.schoolId;
 
     // 1. Buat pengguna di Supabase Auth
     const { data: authData, error: authError } = await admin.auth.admin.createUser({
@@ -155,6 +113,8 @@ export async function POST(request) {
 
     if (profileError) {
       console.error('Create user profile error:', profileError);
+      // Rollback: hapus akun auth agar email dapat didaftarkan ulang
+      await admin.auth.admin.deleteUser(authData.user.id);
       return NextResponse.json({ error: 'Gagal menyimpan profil pengguna.' }, { status: 500 });
     }
 

@@ -192,6 +192,8 @@ export default function QRCodeModal({ isOpen, onClose, session }) {
           }}
         >
           {qrDataUrl ? (
+            // Data URL / URL logo kustom untuk cetak; next/image tidak mendukung sumber ini tanpa konfigurasi
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={qrDataUrl}
               alt={`QR Code ${examCode}`}

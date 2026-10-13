@@ -1,40 +1,16 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { requireStaff } from '@/lib/auth';
 import { generateCode } from '@/lib/utils';
-
-async function getAuthUser(request) {
-  const admin = createAdminClient();
-  const authHeader = request.headers.get('Authorization');
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.replace('Bearer ', '').trim();
-    const { data: userData } = await admin.auth.getUser(token);
-    if (userData?.user) return userData.user;
-  }
-
-  const supabase = await createClient();
-  const { data: userData } = await supabase.auth.getUser();
-  return userData?.user || null;
-}
 
 // GET: Detail sesi ujian untuk guru / admin di sekolah yang sama
 export async function GET(request, { params }) {
   try {
     const { id } = await params;
-    const user = await getAuthUser(request);
-
-    if (!user) {
-      return NextResponse.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
-    }
-
+    const auth = await requireStaff(request);
+    if (auth.error) return auth.error;
+    const { schoolId } = auth;
     const admin = createAdminClient();
-    const { data: profile } = await admin
-      .from('profiles')
-      .select('school_id, role')
-      .eq('id', user.id)
-      .single();
-
-    const schoolId = profile?.school_id || 'a0000000-0000-0000-0000-000000000001';
 
     const { data: session, error } = await admin
       .from('exam_sessions')
@@ -75,20 +51,10 @@ export async function GET(request, { params }) {
 export async function PUT(request, { params }) {
   try {
     const { id } = await params;
-    const user = await getAuthUser(request);
-
-    if (!user) {
-      return NextResponse.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
-    }
-
+    const auth = await requireStaff(request);
+    if (auth.error) return auth.error;
+    const { schoolId } = auth;
     const admin = createAdminClient();
-    const { data: profile } = await admin
-      .from('profiles')
-      .select('school_id, role')
-      .eq('id', user.id)
-      .single();
-
-    const schoolId = profile?.school_id || 'a0000000-0000-0000-0000-000000000001';
 
     const body = await request.json();
     const updateData = {};
@@ -130,10 +96,20 @@ export async function PUT(request, { params }) {
     // Update field lainnya
     if (body.title) updateData.title = body.title.trim();
     if (body.googleFormUrl) updateData.google_form_url = body.googleFormUrl.trim();
-    if (body.durationMinutes) updateData.duration_minutes = parseInt(body.durationMinutes, 10);
+    if (body.durationMinutes) {
+      const duration = parseInt(body.durationMinutes, 10);
+      if (!Number.isFinite(duration) || duration < 1 || duration > 1440) {
+        return NextResponse.json({ error: 'Durasi ujian harus antara 1 dan 1440 menit.' }, { status: 400 });
+      }
+      updateData.duration_minutes = duration;
+    }
     if (body.securityPolicy) updateData.security_policy = body.securityPolicy;
     if (body.classIds) updateData.class_ids = body.classIds;
     if (body.regenerateCode) updateData.exam_code = generateCode(6);
+
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json({ error: 'Tidak ada data yang diperbarui.' }, { status: 400 });
+    }
 
     const { data: session, error } = await admin
       .from('exam_sessions')
@@ -171,20 +147,10 @@ export async function PUT(request, { params }) {
 export async function DELETE(request, { params }) {
   try {
     const { id } = await params;
-    const user = await getAuthUser(request);
-
-    if (!user) {
-      return NextResponse.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
-    }
-
+    const auth = await requireStaff(request);
+    if (auth.error) return auth.error;
+    const { schoolId } = auth;
     const admin = createAdminClient();
-    const { data: profile } = await admin
-      .from('profiles')
-      .select('school_id, role')
-      .eq('id', user.id)
-      .single();
-
-    const schoolId = profile?.school_id || 'a0000000-0000-0000-0000-000000000001';
 
     const { error } = await admin
       .from('exam_sessions')

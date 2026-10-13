@@ -1,29 +1,14 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { requireStaff, DEFAULT_SCHOOL_ID } from '@/lib/auth';
 
 // POST: Berikan kompensasi waktu tambahan individual atau kelompok siswa
 export async function POST(request) {
   try {
-    let user = null;
-    const authHeader = request?.headers?.get('authorization');
+    const auth = await requireStaff(request);
+    if (auth.error) return auth.error;
+    const { user, schoolId: userSchoolId } = auth;
     const adminSupabase = createAdminClient();
-
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.substring(7);
-      const { data: userData } = await adminSupabase.auth.getUser(token);
-      user = userData?.user;
-    }
-
-    if (!user) {
-      const supabase = await createClient();
-      const { data: userData } = await supabase.auth.getUser();
-      user = userData?.user;
-    }
-
-    if (!user) {
-      return NextResponse.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
-    }
 
     const body = await request.json();
     const {
@@ -45,16 +30,6 @@ export async function POST(request) {
       return NextResponse.json({ error: 'ID sesi siswa wajib diisi.' }, { status: 400 });
     }
 
-    // Dapatkan profil user untuk cek role dan school_id
-    const { data: profile } = await adminSupabase
-      .from('profiles')
-      .select('school_id, role')
-      .eq('id', user.id)
-      .single();
-
-    const userSchoolId = profile?.school_id || 'a0000000-0000-0000-0000-000000000001';
-    const isAdmin = profile?.role === 'admin';
-
     // Ambil data sesi siswa
     const { data: sessions, error: fetchError } = await adminSupabase
       .from('student_sessions')
@@ -65,13 +40,11 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Sesi siswa tidak ditemukan.' }, { status: 404 });
     }
 
-    // Izinkan jika user adalah admin, guru pembuat sesi, atau guru di sekolah yang sama
+    // Izinkan jika user adalah guru pembuat sesi, atau guru/admin di sekolah yang sama
     const unauthorized = sessions.some(s => {
-      if (isAdmin) return false;
       if (s.exam_sessions?.teacher_id === user.id) return false;
-      const sSchool = s.exam_sessions?.school_id || 'a0000000-0000-0000-0000-000000000001';
-      if (sSchool === userSchoolId) return false;
-      return true;
+      const sSchool = s.exam_sessions?.school_id || DEFAULT_SCHOOL_ID;
+      return sSchool !== userSchoolId;
     });
 
     if (unauthorized) {

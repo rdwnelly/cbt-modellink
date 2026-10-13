@@ -27,7 +27,18 @@ export default function LoginPage() {
       });
 
       if (authError) {
-        setError('Email atau kata sandi salah. Silakan coba lagi.');
+        if (
+          authError.status === 0 ||
+          authError.name === 'AuthRetryableFetchError' ||
+          authError.message?.toLowerCase().includes('fetch failed') ||
+          authError.message?.toLowerCase().includes('network')
+        ) {
+          setError('Gagal terhubung ke database. Periksa URL Supabase di file .env.local.');
+        } else if (authError.message?.toLowerCase().includes('email not confirmed')) {
+          setError('Email belum dikonfirmasi. Cek kotak masuk email Anda atau matikan konfirmasi email di Supabase.');
+        } else {
+          setError('Email atau kata sandi salah. Silakan coba lagi.');
+        }
         return;
       }
 
