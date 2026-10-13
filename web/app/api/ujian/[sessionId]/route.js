@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { publicSecurityPolicy } from '@/lib/policy';
 
 const HEARTBEAT_WRITE_INTERVAL_MS = 20 * 1000;
 
@@ -85,7 +86,9 @@ export async function GET(request, { params }) {
       examSessionId: examSession?.id || studentSession.exam_session_id,
       examTitle: examSession?.title || 'Ujian CBT E School',
       googleFormUrl: examSession?.google_form_url || '',
-      securityPolicy: examSession?.security_policy || { max_violations: 5, allow_copy_paste: false },
+      securityPolicy: examSession?.security_policy
+        ? publicSecurityPolicy(examSession.security_policy)
+        : { max_violations: 5, allow_copy_paste: false },
       durationMinutes: totalDurationMinutes,
       baseDurationMinutes: baseDuration,
       extraTimeMinutes: extraMinutes,
@@ -94,6 +97,10 @@ export async function GET(request, { params }) {
       joinedAt: studentSession.joined_at || studentSession.created_at || new Date().toISOString(),
       serverTime: new Date().toISOString(),
       deviceMismatch,
+      // Izin salin-tempel: kebijakan sesi atau izin individual via token guru
+      copyPasteAllowed: Boolean(
+        examSession?.security_policy?.allow_copy_paste || studentSession.device_info?.copy_paste_allowed
+      ),
     });
   } catch (err) {
     console.error('Get student exam session error:', err);

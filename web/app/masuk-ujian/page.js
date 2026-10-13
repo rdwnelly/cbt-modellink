@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
@@ -20,6 +20,10 @@ import {
 import { generateNomorUjian, getOrCreateDeviceId } from '@/lib/utils';
 import QRScannerModal from '@/components/QRScannerModal';
 import styles from '../login/page.module.css';
+
+// Cloudflare Turnstile (anti-bot) aktif hanya bila site key diisi (bukan placeholder)
+const RAW_TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || '';
+const TURNSTILE_SITE_KEY = RAW_TURNSTILE_SITE_KEY.startsWith('your_') ? '' : RAW_TURNSTILE_SITE_KEY;
 
 function MasukUjianContent() {
   const router = useRouter();
@@ -48,6 +52,11 @@ function MasukUjianContent() {
   const [fromQR, setFromQR] = useState(false);
   // Ujian yang mewajibkan aplikasi Android: { url } berisi tautan unduh dari pengaturan sekolah
   const [androidRequired, setAndroidRequired] = useState(null);
+
+  // Turnstile
+  const turnstileContainerRef = useRef(null);
+  const turnstileWidgetRef = useRef(null);
+  const [turnstileToken, setTurnstileToken] = useState('');
 
   // Daftar kelas resmi dari Manajemen Kelas (dimuat via /api/auth/check-exam setelah kode terverifikasi)
   const [classesList, setClassesList] = useState([]);
@@ -121,6 +130,54 @@ function MasukUjianContent() {
       verifyExamCode(codeParam, Boolean(nomorUjianParam || namaParam));
     }
   }, [codeParam]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Render widget Turnstile saat formulir data diri tampil
+  useEffect(() => {
+    if (!TURNSTILE_SITE_KEY || step !== 2) return undefined;
+    let cancelled = false;
+
+    const renderWidget = () => {
+      if (cancelled || !turnstileContainerRef.current || !window.turnstile || turnstileWidgetRef.current !== null) return;
+      turnstileWidgetRef.current = window.turnstile.render(turnstileContainerRef.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        callback: (token) => setTurnstileToken(token),
+        'expired-callback': () => setTurnstileToken(''),
+        'error-callback': () => setTurnstileToken(''),
+      });
+    };
+
+    let script = null;
+    if (window.turnstile) {
+      renderWidget();
+    } else {
+      script = document.querySelector('script[data-turnstile]');
+      if (!script) {
+        script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.async = true;
+        script.dataset.turnstile = 'true';
+        document.head.appendChild(script);
+      }
+      script.addEventListener('load', renderWidget);
+    }
+
+    return () => {
+      cancelled = true;
+      script?.removeEventListener('load', renderWidget);
+      if (turnstileWidgetRef.current !== null && window.turnstile) {
+        window.turnstile.remove(turnstileWidgetRef.current);
+      }
+      turnstileWidgetRef.current = null;
+    };
+  }, [step]);
+
+  // Token Turnstile hanya sekali pakai: minta token baru setelah setiap percobaan masuk
+  const resetTurnstile = () => {
+    setTurnstileToken('');
+    if (turnstileWidgetRef.current !== null && window.turnstile) {
+      window.turnstile.reset(turnstileWidgetRef.current);
+    }
+  };
 
   const handleCheckCode = async (e) => {
     e.preventDefault();
@@ -221,10 +278,12 @@ function MasukUjianContent() {
           // Siswa yang dipilih dari daftar kelas resmi → identitas stabil di server
           studentId: matchedStudent?.id || undefined,
           deviceId: getOrCreateDeviceId(),
+          turnstileToken: turnstileToken || undefined,
         }),
       });
 
       const data = await res.json();
+      if (TURNSTILE_SITE_KEY) resetTurnstile();
 
       if (!res.ok) {
         if (data.requireAndroid) {
@@ -659,6 +718,10 @@ function MasukUjianContent() {
                 </div>
               </div>
 
+              {TURNSTILE_SITE_KEY && (
+                <div ref={turnstileContainerRef} style={{ display: 'flex', justifyContent: 'center', margin: '8px 0' }} />
+              )}
+
               <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
                 <button
                   type="button"
@@ -674,7 +737,7 @@ function MasukUjianContent() {
                 <button
                   type="submit"
                   className="btn btn--accent btn--lg"
-                  disabled={loading || !nama || !kelas}
+                  disabled={loading || !nama || !kelas || (Boolean(TURNSTILE_SITE_KEY) && !turnstileToken)}
                   style={{ flex: 2 }}
                 >
                   {loading ? (

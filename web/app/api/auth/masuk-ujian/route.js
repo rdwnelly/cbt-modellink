@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { generateNomorUjian } from '@/lib/utils';
 import { DEFAULT_SCHOOL_ID } from '@/lib/auth';
 import { recordViolation } from '@/lib/violations';
+import { publicSecurityPolicy } from '@/lib/policy';
 
 const DEFAULT_LATE_ENTRY_GRACE_MINUTES = 15;
 
@@ -17,6 +18,35 @@ function normalizeName(value) {
 
 function normalizeClass(value) {
   return value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+// Bandingkan versi semver sederhana: -1 jika a < b, 0 jika sama, 1 jika a > b
+function compareVersions(a, b) {
+  const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b).split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff !== 0) return diff < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
+// Verifikasi Cloudflare Turnstile (aktif hanya bila TURNSTILE_SECRET_KEY diisi)
+async function verifyTurnstile(token, remoteIp) {
+  if (!token) return false;
+  const form = new URLSearchParams({ secret: process.env.TURNSTILE_SECRET_KEY, response: String(token) });
+  if (remoteIp) form.set('remoteip', remoteIp);
+  try {
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      body: form,
+    });
+    const data = await res.json();
+    return Boolean(data.success);
+  } catch (err) {
+    console.error('Turnstile verify error:', err);
+    return false;
+  }
 }
 
 function detectDeviceType(body, userAgent) {
@@ -86,7 +116,7 @@ function sessionResponse(examSession, studentSession, credentials, extra = {}) {
     examSessionId: examSession.id,
     examTitle: examSession.title,
     googleFormUrl: examSession.google_form_url,
-    securityPolicy: examSession.security_policy,
+    securityPolicy: publicSecurityPolicy(examSession.security_policy),
     status: studentSession.status,
     authCredentials: {
       email: credentials.email,
@@ -185,6 +215,24 @@ export async function POST(request) {
       );
     }
 
+    const userAgent = request.headers.get('user-agent') || '';
+    const deviceType = detectDeviceType(body, userAgent);
+    // Aplikasi Android resmi mengirim header X-CBT-Client: android/<versi>
+    const clientHeader = request.headers.get('x-cbt-client') || '';
+    const isAndroidApp = deviceType === 'android' && clientHeader.startsWith('android/');
+
+    // Anti-bot/spam untuk akses web (setiap masuk membuat akun auth). Aplikasi Android dilewati.
+    const turnstileSecret = process.env.TURNSTILE_SECRET_KEY || '';
+    if (turnstileSecret && !turnstileSecret.startsWith('your_') && !isAndroidApp) {
+      const remoteIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+      if (!(await verifyTurnstile(body.turnstileToken, remoteIp))) {
+        return NextResponse.json(
+          { error: 'Verifikasi keamanan gagal. Muat ulang halaman lalu coba lagi.', turnstileFailed: true },
+          { status: 403 }
+        );
+      }
+    }
+
     const supabase = createAdminClient();
 
     // 1. Cari sesi ujian
@@ -210,9 +258,6 @@ export async function POST(request) {
 
     const policy = examSession.security_policy || {};
     const schoolId = examSession.school_id || DEFAULT_SCHOOL_ID;
-    const userAgent = request.headers.get('user-agent') || '';
-    const deviceType = detectDeviceType(body, userAgent);
-
     const { data: school } = await supabase
       .from('schools')
       .select('settings')
@@ -220,9 +265,21 @@ export async function POST(request) {
       .maybeSingle();
     const schoolSettings = school?.settings || {};
 
-    // Aplikasi Android resmi mengirim header X-CBT-Client: android/<versi>
-    const clientHeader = request.headers.get('x-cbt-client') || '';
-    const isAndroidApp = deviceType === 'android' && clientHeader.startsWith('android/');
+    // Versi minimum aplikasi Android (FR-20). Aplikasi lama tanpa header dianggap versi 0.0.0.
+    const minAndroidVersion = String(schoolSettings.min_android_version || '').trim();
+    if (minAndroidVersion && body.deviceType === 'android') {
+      const appVersion = isAndroidApp ? clientHeader.slice('android/'.length) : '0.0.0';
+      if (compareVersions(appVersion, minAndroidVersion) < 0) {
+        return NextResponse.json(
+          {
+            error: `Versi aplikasi Anda (${appVersion}) sudah tidak didukung. Perbarui ke versi ${minAndroidVersion} atau lebih baru.`,
+            updateRequired: true,
+            androidAppUrl: schoolSettings.android_app_url || null,
+          },
+          { status: 426 }
+        );
+      }
+    }
 
     // Kebijakan wajib aplikasi Android. Catatan: header bisa dipalsukan; verifikasi kuat butuh Play Integrity.
     if (policy.require_android && !isAndroidApp) {

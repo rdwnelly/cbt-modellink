@@ -14,6 +14,7 @@ import {
   Volume2,
   WifiOff,
   Maximize2,
+  KeyRound,
 } from 'lucide-react';
 import {
   initAudio,
@@ -46,6 +47,8 @@ export default function UjianPage() {
 
   // Data sesi dari cache lokal untuk render cepat; data resmi tetap diambil dari server
   const [sessionData, setSessionData] = useState(() => readStoredJson(`exam_session_${sessionId}`));
+  // Salin-tempel diizinkan oleh kebijakan sesi atau izin individual via token guru (FR-16)
+  const copyPasteAllowed = Boolean(sessionData?.copyPasteAllowed || sessionData?.securityPolicy?.allow_copy_paste);
   const [status, setStatus] = useState('loading'); // loading, active, locked, completed, error, moved
   // ID perangkat untuk mendeteksi sesi yang dilanjutkan di perangkat lain
   const [deviceId] = useState(() => getOrCreateDeviceId());
@@ -65,6 +68,7 @@ export default function UjianPage() {
   const [submittingToken, setSubmittingToken] = useState(false);
   const [tokenError, setTokenError] = useState('');
   const [tokenSuccess, setTokenSuccess] = useState('');
+  const [showTokenPanel, setShowTokenPanel] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState(null);
   const hasWarned5MinRef = useRef(false);
   const lastViolationTimeRef = useRef(0);
@@ -245,14 +249,14 @@ export default function UjianPage() {
 
     // 5. Copy/Paste Prevention
     const handleCopy = (e) => {
-      if (!sessionData?.securityPolicy?.allow_copy_paste) {
+      if (!copyPasteAllowed) {
         e.preventDefault();
         e.clipboardData?.setData('text/plain', '');
         reportViolationRef.current('copy_paste', 'Upaya menyalin teks');
       }
     };
     const handlePaste = (e) => {
-      if (!sessionData?.securityPolicy?.allow_copy_paste) {
+      if (!copyPasteAllowed) {
         e.preventDefault();
         reportViolationRef.current('copy_paste', 'Upaya menempel teks');
       }
@@ -269,7 +273,7 @@ export default function UjianPage() {
     // 6. Right-click & Context Menu / Long Press Prevention
     const handleContextMenu = (e) => {
       if (isInputElement(e.target)) return;
-      if (!sessionData?.securityPolicy?.allow_copy_paste) {
+      if (!copyPasteAllowed) {
         e.preventDefault();
         e.stopPropagation();
         if (window.getSelection) {
@@ -283,7 +287,7 @@ export default function UjianPage() {
 
     // 7. Text Selection & Cursor Dragging Prevention
     const handleSelectStart = (e) => {
-      if (!sessionData?.securityPolicy?.allow_copy_paste) {
+      if (!copyPasteAllowed) {
         if (!isInputElement(e.target)) {
           e.preventDefault();
           if (window.getSelection) {
@@ -296,7 +300,7 @@ export default function UjianPage() {
     handlers.push(() => document.removeEventListener('selectstart', handleSelectStart, true));
 
     const handleSelectionChange = () => {
-      if (!sessionData?.securityPolicy?.allow_copy_paste) {
+      if (!copyPasteAllowed) {
         const active = document.activeElement;
         if (!isInputElement(active)) {
           const sel = window.getSelection();
@@ -310,7 +314,7 @@ export default function UjianPage() {
     handlers.push(() => document.removeEventListener('selectionchange', handleSelectionChange, true));
 
     const handleDragStart = (e) => {
-      if (!sessionData?.securityPolicy?.allow_copy_paste) {
+      if (!copyPasteAllowed) {
         if (!isInputElement(e.target)) {
           e.preventDefault();
         }
@@ -326,7 +330,7 @@ export default function UjianPage() {
     let isScrolling = false;
 
     const handleTouchStart = (e) => {
-      if (sessionData?.securityPolicy?.allow_copy_paste) return;
+      if (copyPasteAllowed) return;
       if (isInputElement(e.target)) return;
 
       if (e.touches && e.touches[0]) {
@@ -379,7 +383,7 @@ export default function UjianPage() {
     const handleKeyDown = (e) => {
       // Prevent Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+A
       if ((e.ctrlKey || e.metaKey) && ['c', 'v', 'x', 'a'].includes(e.key.toLowerCase())) {
-        if (!sessionData?.securityPolicy?.allow_copy_paste) {
+        if (!copyPasteAllowed) {
           e.preventDefault();
           reportViolationRef.current('copy_paste', `Pintasan keyboard: Ctrl+${e.key.toUpperCase()}`);
         }
@@ -431,14 +435,14 @@ export default function UjianPage() {
     return () => {
       handlers.forEach(cleanup => cleanup());
     };
-  }, [status, sessionData]);
+  }, [status, sessionData, copyPasteAllowed]);
 
   // Kosongkan clipboard selama ujian.
   // Google Form berada di iframe beda domain sehingga event copy/paste di dalamnya tidak bisa dicegat.
   // Dengan mengosongkan clipboard setiap kali siswa kembali ke tab ujian (dan berkala), teks yang disalin
   // dari luar (contekan / hasil pencarian) sudah terhapus sebelum sempat ditempel ke jawaban.
   useEffect(() => {
-    if (status !== 'active' || sessionData?.securityPolicy?.allow_copy_paste) return;
+    if (status !== 'active' || copyPasteAllowed) return;
 
     const wipeClipboard = () => {
       if (document.visibilityState !== 'visible' || !navigator.clipboard?.writeText) return;
@@ -461,7 +465,7 @@ export default function UjianPage() {
       document.removeEventListener('pointerdown', wipeClipboard, true);
       document.removeEventListener('keydown', wipeClipboard, true);
     };
-  }, [status, sessionData?.securityPolicy?.allow_copy_paste]);
+  }, [status, copyPasteAllowed]);
 
   // Listen for real-time status changes (locked by teacher, reset, etc.)
   useEffect(() => {
@@ -822,14 +826,28 @@ export default function UjianPage() {
       if (!res.ok) {
         setTokenError(data.error || 'Token tidak valid.');
       } else {
-        // 🎵 Bunyikan nada harmonis berhasil buka kunci
+        // 🎵 Bunyikan nada harmonis berhasil
         playUnlockSuccessSound();
-        setTokenSuccess('Kunci berhasil dibuka! Melanjutkan ujian...');
+
+        if (data.tokenType === 'copy_paste_allow') {
+          // Izin salin-tempel tidak mengubah status (siswa terkunci tetap terkunci)
+          setSessionData(prev => ({ ...prev, copyPasteAllowed: true }));
+          setTokenSuccess('Izin salin-tempel aktif sampai ujian selesai.');
+          setTimeout(() => {
+            setUnlockToken('');
+            setTokenSuccess('');
+            setShowTokenPanel(false);
+          }, 1500);
+          return;
+        }
+
+        setTokenSuccess(data.tokenType === 'exit' ? 'Izin keluar diterima. Mengakhiri ujian...' : 'Kunci berhasil dibuka! Melanjutkan ujian...');
         setTimeout(() => {
           setStatus(data.tokenType === 'exit' ? 'completed' : 'active');
           setViolationCount(0);
           setUnlockToken('');
           setTokenSuccess('');
+          setShowTokenPanel(false);
         }, 1000);
       }
     } catch (err) {
@@ -1096,13 +1114,43 @@ export default function UjianPage() {
             </span>
           </div>
         </div>
-        {!isFullscreen && (
-          <button className="btn btn--accent btn--sm inline-flex items-center gap-1.5" onClick={() => { initAudio(); requestFullscreen(); }}>
-            <Maximize2 className="w-4 h-4" />
-            <span>Layar Penuh</span>
+        <div className="inline-flex items-center gap-2">
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm inline-flex items-center gap-1.5"
+            onClick={() => { setShowTokenPanel(v => !v); setTokenError(''); }}
+          >
+            <KeyRound className="w-4 h-4" />
+            <span>Token Guru</span>
           </button>
-        )}
+          {!isFullscreen && (
+            <button className="btn btn--accent btn--sm inline-flex items-center gap-1.5" onClick={() => { initAudio(); requestFullscreen(); }}>
+              <Maximize2 className="w-4 h-4" />
+              <span>Layar Penuh</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Panel token guru: izin salin-tempel, izin keluar, atau buka kunci */}
+      {showTokenPanel && (
+        <form onSubmit={handleUnlockWithToken} className={styles.examHeader} style={{ justifyContent: 'flex-start', gap: '8px', flexWrap: 'wrap' }}>
+          <input
+            type="text"
+            placeholder="KODE TOKEN GURU"
+            value={unlockToken}
+            onChange={(e) => setUnlockToken(e.target.value.toUpperCase())}
+            maxLength={8}
+            className="form-input"
+            style={{ maxWidth: '200px', textTransform: 'uppercase', letterSpacing: '3px', textAlign: 'center', fontWeight: 'bold' }}
+          />
+          <button type="submit" className="btn btn--primary btn--sm" disabled={submittingToken || !unlockToken.trim()}>
+            {submittingToken ? '...' : 'Gunakan Token'}
+          </button>
+          {tokenError && <span className="text-xs text-rose-500">{tokenError}</span>}
+          {tokenSuccess && <span className="text-xs text-emerald-500">{tokenSuccess}</span>}
+        </form>
+      )}
 
       {/* Google Form Iframe */}
       <div className={styles.examFrame}>
@@ -1114,7 +1162,7 @@ export default function UjianPage() {
             title="Ujian Google Form"
             sandbox="allow-scripts allow-forms allow-same-origin allow-popups"
             allow={
-              sessionData?.securityPolicy?.allow_copy_paste
+              copyPasteAllowed
                 ? 'fullscreen'
                 : "fullscreen; clipboard-read 'none'; clipboard-write 'none'"
             }

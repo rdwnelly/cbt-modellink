@@ -28,15 +28,31 @@ const CLIPBOARD_WIPE_INTERVAL = 2000;
 // Jika guru mengizinkan salin/tempel (security_policy.allow_copy_paste), hanya deteksi pengiriman form yang aktif.
 const buildSecurityJs = (allowCopyPaste) => `
   (function() {
-    var ALLOW_COPY_PASTE = ${allowCopyPaste ? 'true' : 'false'};
+    // Flag runtime: bisa diaktifkan tanpa reload lewat izin token guru (window.__CBT_ENABLE_COPY_PASTE)
+    window.__CBT_ALLOW_CP = window.__CBT_ALLOW_CP || ${allowCopyPaste ? 'true' : 'false'};
 
     function report(desc) {
       window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'copy_paste', desc: desc }));
     }
 
-    if (!ALLOW_COPY_PASTE) {
+    // Semua proteksi dipasang lewat on(): otomatis nonaktif saat salin-tempel diizinkan
+    function on(type, handler, options) {
+      document.addEventListener(type, function(e) {
+        if (window.__CBT_ALLOW_CP) return true;
+        return handler(e);
+      }, options);
+    }
+
+    window.__CBT_ENABLE_COPY_PASTE = function() {
+      window.__CBT_ALLOW_CP = true;
+      var st = document.getElementById('cbt-security-style');
+      if (st) st.remove();
+    };
+
+    {
     // 1. Suntikkan CSS Anti Seleksi & Anti Long-Press Callout
     function applySecurityStyles() {
+      if (window.__CBT_ALLOW_CP) return;
       var existing = document.getElementById('cbt-security-style');
       if (!existing) {
         var style = document.createElement('style');
@@ -84,7 +100,7 @@ const buildSecurityJs = (allowCopyPaste) => `
     }
 
     // 2. Blokir Context Menu / Klik Kanan / Long-Press Menu pada Soal
-    document.addEventListener('contextmenu', function(e) {
+    on('contextmenu', function(e) {
       if (isInputElement(e.target)) {
         return true;
       }
@@ -98,7 +114,7 @@ const buildSecurityJs = (allowCopyPaste) => `
     }, true);
 
     // 3. Blokir Event SelectStart (Mencegah kursor seleksi muncul pada teks soal)
-    document.addEventListener('selectstart', function(e) {
+    on('selectstart', function(e) {
       if (isInputElement(e.target)) {
         return true;
       }
@@ -110,7 +126,7 @@ const buildSecurityJs = (allowCopyPaste) => `
     }, true);
 
     // 4. Pantau SelectionChange (Jika sistem Android/iOS mencoba membuat rentang seleksi di luar input, langsung reset)
-    document.addEventListener('selectionchange', function() {
+    on('selectionchange', function() {
       var active = document.activeElement;
       if (!isInputElement(active)) {
         var sel = window.getSelection();
@@ -121,7 +137,7 @@ const buildSecurityJs = (allowCopyPaste) => `
     }, true);
 
     // 5. Blokir Drag & Drop Teks / Geser Kursor (dragstart)
-    document.addEventListener('dragstart', function(e) {
+    on('dragstart', function(e) {
       if (isInputElement(e.target)) {
         return true;
       }
@@ -135,7 +151,7 @@ const buildSecurityJs = (allowCopyPaste) => `
     var touchStartY = 0;
     var isScrolling = false;
 
-    document.addEventListener('touchstart', function(e) {
+    on('touchstart', function(e) {
       if (isInputElement(e.target)) return;
 
       if (e.touches && e.touches[0]) {
@@ -156,7 +172,7 @@ const buildSecurityJs = (allowCopyPaste) => `
       }, 350);
     }, { capture: true, passive: true });
 
-    document.addEventListener('touchmove', function(e) {
+    on('touchmove', function(e) {
       if (e.touches && e.touches[0]) {
         var dx = Math.abs(e.touches[0].clientX - touchStartX);
         var dy = Math.abs(e.touches[0].clientY - touchStartY);
@@ -168,35 +184,35 @@ const buildSecurityJs = (allowCopyPaste) => `
       }
     }, { capture: true, passive: true });
 
-    document.addEventListener('touchend', function() {
+    on('touchend', function() {
       clearTimeout(longPressTimer);
     }, { capture: true, passive: true });
 
-    document.addEventListener('touchcancel', function() {
+    on('touchcancel', function() {
       clearTimeout(longPressTimer);
     }, { capture: true, passive: true });
 
     // 7. Blokir Copy, Cut, Paste Secara Mutlak
-    document.addEventListener('copy', function(e) {
+    on('copy', function(e) {
       e.preventDefault();
       report('Percobaan menyalin (copy) teks');
       return false;
     }, true);
 
-    document.addEventListener('cut', function(e) {
+    on('cut', function(e) {
       e.preventDefault();
       report('Percobaan memotong (cut) teks');
       return false;
     }, true);
 
-    document.addEventListener('paste', function(e) {
+    on('paste', function(e) {
       e.preventDefault();
       report('Percobaan menempel (paste) teks');
       return false;
     }, true);
 
     // 8. Blokir tempel lewat jalur input lain (menu keyboard, drag & drop, middle-click Linux)
-    document.addEventListener('beforeinput', function(e) {
+    on('beforeinput', function(e) {
       var t = e.inputType || '';
       if (t === 'insertFromPaste' || t === 'insertFromPasteAsQuotation' || t === 'insertFromDrop' || t === 'insertFromYank') {
         e.preventDefault();
@@ -204,11 +220,11 @@ const buildSecurityJs = (allowCopyPaste) => `
       }
     }, true);
 
-    document.addEventListener('dragover', function(e) {
+    on('dragover', function(e) {
       e.preventDefault();
     }, true);
 
-    document.addEventListener('drop', function(e) {
+    on('drop', function(e) {
       e.preventDefault();
       e.stopPropagation();
       report('Percobaan menjatuhkan (drag & drop) teks ke kolom jawaban');
@@ -234,7 +250,10 @@ const buildSecurityJs = (allowCopyPaste) => `
 `;
 
 export default function ExamScreen({ sessionData, onExamCompleted }) {
-  const allowCopyPaste = Boolean(sessionData?.securityPolicy?.allow_copy_paste);
+  // Izin salin-tempel individual dari token guru (FR-16), selain kebijakan sesi
+  const [copyPasteGranted, setCopyPasteGranted] = useState(false);
+  const allowCopyPaste = Boolean(sessionData?.securityPolicy?.allow_copy_paste || copyPasteGranted);
+  // Dipakai untuk halaman form berikutnya; halaman yang sedang terbuka diaktifkan via injectJavaScript
   const securityJs = useMemo(() => buildSecurityJs(allowCopyPaste), [allowCopyPaste]);
   const [violationCount, setViolationCount] = useState(0);
   const [maxViolations, setMaxViolations] = useState(
@@ -418,6 +437,14 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
     }
   };
 
+  // Aktifkan salin-tempel di halaman form yang sedang terbuka tanpa reload (jawaban tidak hilang)
+  const grantCopyPaste = () => {
+    setCopyPasteGranted(true);
+    webViewRef.current?.injectJavaScript(
+      'window.__CBT_ALLOW_CP = true; if (window.__CBT_ENABLE_COPY_PASTE) window.__CBT_ENABLE_COPY_PASTE(); true;'
+    );
+  };
+
   // Sinkronisasi status dari server tiap 8 detik: buka kunci dari dashboard guru,
   // penyelesaian oleh guru, dan sesi yang dilanjutkan di perangkat lain
   useEffect(() => {
@@ -440,6 +467,16 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
         }
 
         setIsLocked(data.status === 'locked');
+        if (data.copyPasteAllowed) {
+          setCopyPasteGranted((granted) => {
+            if (!granted) {
+              webViewRef.current?.injectJavaScript(
+                'window.__CBT_ALLOW_CP = true; if (window.__CBT_ENABLE_COPY_PASTE) window.__CBT_ENABLE_COPY_PASTE(); true;'
+              );
+            }
+            return true;
+          });
+        }
         if (typeof data.violationCount === 'number') {
           setViolationCount(data.violationCount);
         }
@@ -501,18 +538,22 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
     }
   };
 
-  // Validasi token keluar awal
-  const handleExitTokenSubmit = async (code) => {
+  // Validasi token guru: Izin Keluar, Izin Salin-Tempel, atau Buka Kunci
+  const handleTeacherTokenSubmit = async (code) => {
     const res = await api.validateToken({
       code,
       studentSessionId: sessionData?.studentSessionId,
       examSessionId: sessionData?.examSessionId,
     });
 
-    if (res.tokenType !== 'exit') {
-      throw new Error('Token ini bukan token Izin Keluar. Minta token Izin Keluar kepada guru.');
+    if (res.tokenType === 'exit') {
+      handleCompleteExam();
+    } else if (res.tokenType === 'copy_paste_allow') {
+      grantCopyPaste();
+    } else if (res.tokenType === 'unlock') {
+      setIsLocked(false);
+      setViolationCount(0);
     }
-    handleCompleteExam();
   };
 
   // URL Google Form
@@ -579,7 +620,7 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
           style={styles.exitBtn}
           onPress={() => setShowExitModal(true)}
         >
-          <Text style={styles.exitBtnText}>Keluar</Text>
+          <Text style={styles.exitBtnText}>Token Guru</Text>
         </TouchableOpacity>
       </View>
 
@@ -678,13 +719,13 @@ export default function ExamScreen({ sessionData, onExamCompleted }) {
         </View>
       </Modal>
 
-      {/* Exit Token Modal */}
+      {/* Token Guru: izin keluar, izin salin-tempel, atau buka kunci */}
       <TokenModal
         visible={showExitModal}
         onClose={() => setShowExitModal(false)}
-        onSubmit={handleExitTokenSubmit}
-        title="Izin Keluar Ujian"
-        subtitle="Masukkan token keluar dari guru pengawas untuk mengakhiri Kiosk Mode."
+        onSubmit={handleTeacherTokenSubmit}
+        title="Token Guru"
+        subtitle="Masukkan token dari guru pengawas: Izin Keluar, Izin Salin-Tempel, atau Buka Kunci."
       />
     </View>
   );

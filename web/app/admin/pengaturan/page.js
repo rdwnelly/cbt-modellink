@@ -821,6 +821,21 @@ export default function PengaturanPage() {
               </span>
             </div>
 
+            <div className="form-group">
+              <label className="form-label">Versi Minimum Aplikasi Android</label>
+              <input
+                type="text"
+                className="form-input"
+                style={{ fontFamily: 'var(--font-mono)', maxWidth: 200 }}
+                placeholder="1.0.0"
+                value={formData.settings.min_android_version || ''}
+                onChange={(e) => updateSetting('min_android_version', e.target.value.replace(/[^0-9.]/g, ''))}
+              />
+              <span className="form-hint">
+                Siswa dengan aplikasi lebih lama dari versi ini diminta memperbarui sebelum masuk ujian. Kosongkan untuk menonaktifkan.
+              </span>
+            </div>
+
             <div className={styles.formGrid}>
               <div className="form-group">
                 <label className="form-label">Interval Detak Jantung Siswa (Heartbeat)</label>

@@ -118,6 +118,21 @@ export async function PUT(request, { params }) {
       };
     }
     if (body.classIds) updateData.class_ids = body.classIds;
+
+    // Buat / ganti secret webhook Apps Script (secret lama langsung tidak berlaku)
+    if (body.regenerateWebhookSecret) {
+      const { data: currentForSecret } = await admin
+        .from('exam_sessions')
+        .select('security_policy')
+        .eq('id', id)
+        .eq('school_id', schoolId)
+        .single();
+      updateData.security_policy = {
+        ...(currentForSecret?.security_policy || {}),
+        ...(updateData.security_policy || {}),
+        webhook_secret: generateCode(24),
+      };
+    }
     if (body.regenerateCode) updateData.exam_code = generateCode(6);
 
     if (Object.keys(updateData).length === 0) {

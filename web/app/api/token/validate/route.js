@@ -60,7 +60,7 @@ export async function POST(request) {
     if (targetStudentId) {
       const { data: found } = await supabase
         .from('student_sessions')
-        .select('id, status, exam_session_id')
+        .select('id, status, exam_session_id, device_info')
         .eq('id', targetStudentId)
         .maybeSingle();
 
@@ -115,6 +115,28 @@ export async function POST(request) {
             teacher_id: token.teacher_id,
             reason: 'Dibuka via token guru: ' + cleanCode,
             previous_status: targetSession?.status || 'locked',
+          });
+      } else if (token.type === 'copy_paste_allow') {
+        // Izin salin-tempel individual, berlaku sampai ujian siswa ini selesai (FR-16)
+        await supabase
+          .from('student_sessions')
+          .update({
+            device_info: {
+              ...(targetSession?.device_info || {}),
+              copy_paste_allowed: true,
+              copy_paste_allowed_at: new Date().toISOString(),
+            },
+          })
+          .eq('id', targetStudentId);
+
+        await supabase
+          .from('reset_logs')
+          .insert({
+            student_session_id: targetStudentId,
+            exam_session_id: token.exam_session_id,
+            teacher_id: token.teacher_id,
+            reason: 'COPY_PASTE_ALLOW: Izin salin-tempel via token guru ' + cleanCode,
+            previous_status: targetSession?.status || 'active',
           });
       } else if (token.type === 'exit') {
         // Izinkan keluar dan tandai selesai

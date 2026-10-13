@@ -93,6 +93,8 @@ export async function POST(request) {
         security_policy: {
           ...DEFAULT_SESSION_POLICY,
           ...sanitizeSecurityPolicy(securityPolicy),
+          // Secret webhook Apps Script (deteksi pengiriman Google Form), selalu dibuat server
+          webhook_secret: generateCode(24),
         },
         status: 'draft',
       })

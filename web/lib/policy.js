@@ -44,3 +44,11 @@ export function sanitizeSecurityPolicy(input) {
 
   return out;
 }
+
+// Versi kebijakan yang aman dikirim ke siswa (tanpa rahasia yang dikelola server)
+export function publicSecurityPolicy(policy) {
+  if (!policy || typeof policy !== 'object') return {};
+  const rest = { ...policy };
+  delete rest.webhook_secret;
+  return rest;
+}
