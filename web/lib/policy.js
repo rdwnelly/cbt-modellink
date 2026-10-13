@@ -6,9 +6,17 @@ export const DEFAULT_SESSION_POLICY = {
   auto_lock_on_limit: true,
   late_entry_allowed: false,
   late_entry_grace_minutes: 15,
+  strict_roster: false,
+  require_android: false,
 };
 
-const BOOLEAN_KEYS = ['allow_copy_paste', 'auto_lock_on_limit', 'late_entry_allowed'];
+const BOOLEAN_KEYS = [
+  'allow_copy_paste',
+  'auto_lock_on_limit',
+  'late_entry_allowed',
+  'strict_roster',
+  'require_android',
+];
 
 function clampInt(value, min, max, fallback) {
   const n = parseInt(value, 10);

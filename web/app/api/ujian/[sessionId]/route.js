@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 
+const HEARTBEAT_WRITE_INTERVAL_MS = 20 * 1000;
+
 // GET: Ambil status dan informasi ujian siswa (dipakai saat halaman direfresh atau polling)
 export async function GET(request, { params }) {
   try {
@@ -26,6 +28,7 @@ export async function GET(request, { params }) {
         device_info,
         joined_at,
         created_at,
+        last_seen_at,
         exam_session_id,
         exam_sessions (
           id,
@@ -55,6 +58,17 @@ export async function GET(request, { params }) {
     const deviceId = searchParams.get('deviceId');
     const boundDeviceId = studentSession.device_info?.device_id;
     const deviceMismatch = Boolean(deviceId && boundDeviceId && deviceId !== boundDeviceId);
+
+    // Heartbeat: endpoint ini di-poll siswa tiap ±8 detik. last_seen_at hanya ditulis bila sudah > 20 detik
+    // agar beban database & Realtime tetap ringan untuk ratusan siswa. Dashboard memakai nilai ini
+    // untuk menandai siswa "Terputus" (offline atau skrip pemantau dimatikan).
+    const lastSeen = studentSession.last_seen_at ? new Date(studentSession.last_seen_at).getTime() : 0;
+    if (!deviceMismatch && studentSession.status !== 'completed' && Date.now() - lastSeen > HEARTBEAT_WRITE_INTERVAL_MS) {
+      await supabase
+        .from('student_sessions')
+        .update({ last_seen_at: new Date().toISOString() })
+        .eq('id', studentSession.id);
+    }
 
     const baseDuration = examSession?.duration_minutes || 60;
     const extraMinutes = parseInt(studentSession.device_info?.extra_time_minutes, 10) || 0;

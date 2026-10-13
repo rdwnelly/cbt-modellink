@@ -1,4 +1,9 @@
 // Mobile App Constants
+import Constants from 'expo-constants';
+
+// Versi aplikasi dari app.json; dikirim ke server untuk kebijakan "wajib Android" & versi minimum
+export const APP_VERSION = Constants.expoConfig?.version || '0.0.0';
+export const CLIENT_HEADER = `android/${APP_VERSION}`;
 
 // Default Backend URL
 // Di Android emulator, 10.0.2.2 merujuk ke host localhost.

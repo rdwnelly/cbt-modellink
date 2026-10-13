@@ -46,6 +46,8 @@ function MasukUjianContent() {
   const [step, setStep] = useState(1); // 1: kode ujian, 2: data diri
   const [showScannerModal, setShowScannerModal] = useState(false);
   const [fromQR, setFromQR] = useState(false);
+  // Ujian yang mewajibkan aplikasi Android: { url } berisi tautan unduh dari pengaturan sekolah
+  const [androidRequired, setAndroidRequired] = useState(null);
 
   // Daftar kelas resmi dari Manajemen Kelas (dimuat via /api/auth/check-exam setelah kode terverifikasi)
   const [classesList, setClassesList] = useState([]);
@@ -92,6 +94,12 @@ function MasukUjianContent() {
       }
 
       setKodeUjian(cleanCode);
+
+      if (data.requireAndroid) {
+        setAndroidRequired({ url: data.androidAppUrl });
+        return;
+      }
+      setAndroidRequired(null);
       setExamInfo(data);
       if (data.classes && Array.isArray(data.classes) && data.classes.length > 0) {
         setClassesList(data.classes);
@@ -219,6 +227,9 @@ function MasukUjianContent() {
       const data = await res.json();
 
       if (!res.ok) {
+        if (data.requireAndroid) {
+          setAndroidRequired({ url: data.androidAppUrl });
+        }
         setError(data.error || 'Gagal masuk ujian.');
         return;
       }
@@ -287,6 +298,17 @@ function MasukUjianContent() {
 
           {step === 1 ? (
             <div className={styles.authForm}>
+              {androidRequired && (
+                <div className={styles.authError} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}>
+                  <strong>Ujian ini wajib memakai aplikasi Android CBT E School.</strong>
+                  <span>Akses lewat browser tidak diizinkan untuk ujian ini. Buka aplikasi CBT di HP Android lalu masukkan kode ujian yang sama.</span>
+                  {androidRequired.url && (
+                    <a href={androidRequired.url} target="_blank" rel="noopener noreferrer" className="btn btn--primary btn--sm">
+                      Unduh Aplikasi Android
+                    </a>
+                  )}
+                </div>
+              )}
               {error && (
                 <div className={styles.authError}>
                   <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -389,6 +411,11 @@ function MasukUjianContent() {
                   <span className={styles.authExamDetail}>
                     Kode: {kodeUjian} • Durasi: {examInfo.duration} menit
                   </span>
+                  {examInfo.strictRoster && (
+                    <span className={styles.authExamDetail}>
+                      Hanya siswa terdaftar: pilih kelas lalu pilih nama Anda dari daftar saran.
+                    </span>
+                  )}
                 </div>
               )}
 

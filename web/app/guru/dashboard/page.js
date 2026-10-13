@@ -39,6 +39,22 @@ import {
 } from 'lucide-react';
 import styles from './page.module.css';
 
+// Siswa dianggap terputus bila tidak mengirim heartbeat lebih dari 45 detik (heartbeat ±8–20 detik)
+const DISCONNECT_THRESHOLD_MS = 45 * 1000;
+
+function isStudentDisconnected(student, now) {
+  if (!student || student.status === 'completed') return false;
+  if (student.status === 'disconnected') return true;
+  const lastSeen = student.last_seen_at ? new Date(student.last_seen_at).getTime() : 0;
+  return now - lastSeen > DISCONNECT_THRESHOLD_MS;
+}
+
+// Label status untuk badge: siswa aktif yang tidak lagi mengirim heartbeat ditampilkan "Terputus"
+function displayStatus(student, now) {
+  if (student.status !== 'locked' && isStudentDisconnected(student, now)) return 'disconnected';
+  return student.status;
+}
+
 export default function DashboardPage() {
   const [sessions, setSessions] = useState([]);
   const [activeSession, setActiveSession] = useState(null);
@@ -70,6 +86,9 @@ export default function DashboardPage() {
   // Ref agar handler realtime selalu membaca daftar siswa terbaru (bukan snapshot saat subscribe)
   const studentsRef = useRef(students);
   const toastIdRef = useRef(0);
+  // Waktu sekarang (diperbarui tiap 10 detik) untuk menghitung siswa yang terputus
+  const [now, setNow] = useState(() => Date.now());
+  const disconnectedIdsRef = useRef(new Set());
   // Ref ke addToast terbaru untuk handler realtime yang dipasang sekali per sesi
   const addToastRef = useRef(() => {});
 
@@ -131,6 +150,31 @@ export default function DashboardPage() {
   useEffect(() => {
     addToastRef.current = addToast;
   });
+
+  // Perbarui deteksi siswa terputus tiap 10 detik & beri tahu guru saat ada siswa baru terputus
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const t = Date.now();
+      const current = new Set(
+        studentsRef.current.filter(s => isStudentDisconnected(s, t)).map(s => s.id)
+      );
+      const newlyDisconnected = studentsRef.current.filter(
+        s => current.has(s.id) && !disconnectedIdsRef.current.has(s.id)
+      );
+      disconnectedIdsRef.current = current;
+      setNow(t);
+
+      if (newlyDisconnected.length > 0) {
+        const names = newlyDisconnected.slice(0, 3).map(s => s.student_name).join(', ');
+        const more = newlyDisconnected.length > 3 ? ` dan ${newlyDisconnected.length - 3} lainnya` : '';
+        addToastRef.current('warning', 'Siswa Terputus', `${names}${more} tidak lagi terhubung ke ujian`);
+        if (proctorAudioRef.current) {
+          playProctorNoticeChime();
+        }
+      }
+    }, 10000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Fetch active sessions
   useEffect(() => {
@@ -212,7 +256,13 @@ export default function DashboardPage() {
       )
       .subscribe();
 
+    // Cadangan bila Realtime terganggu: segarkan data siswa (termasuk heartbeat) tiap 30 detik
+    const refreshInterval = setInterval(() => {
+      fetchSessionDetail(activeSession.id);
+    }, 30000);
+
     return () => {
+      clearInterval(refreshInterval);
       supabase.removeChannel(studentChannel);
       supabase.removeChannel(violationChannel);
     };
@@ -471,6 +521,7 @@ export default function DashboardPage() {
       let matchStatus = true;
       if (filterStatus === 'all') matchStatus = true;
       else if (filterStatus === 'at_risk') matchStatus = (s.violation_count || 0) >= 3;
+      else if (filterStatus === 'disconnected') matchStatus = isStudentDisconnected(s, now);
       else matchStatus = s.status === filterStatus;
 
       return matchSearch && matchStatus;
@@ -496,7 +547,7 @@ export default function DashboardPage() {
     active: students.filter(s => s.status === 'active').length,
     locked: students.filter(s => s.status === 'locked').length,
     completed: students.filter(s => s.status === 'completed').length,
-    disconnected: students.filter(s => s.status === 'disconnected').length,
+    disconnected: students.filter(s => isStudentDisconnected(s, now)).length,
     atRisk: students.filter(s => (s.violation_count || 0) >= 3).length,
     totalViolations: violations.length,
   };
@@ -917,9 +968,9 @@ export default function DashboardPage() {
                     </div>
 
                     <div className={styles.studentStatus}>
-                      <span className={`badge badge--${student.status}`}>
+                      <span className={`badge badge--${displayStatus(student, now)}`}>
                         <span className="badge__dot"></span>
-                        {STUDENT_STATUS_LABELS[student.status]}
+                        {STUDENT_STATUS_LABELS[displayStatus(student, now)]}
                       </span>
                       {student.violation_count > 0 && (
                         <span className={styles.violationBadge}>
@@ -1055,9 +1106,9 @@ export default function DashboardPage() {
                 )}
                 <div className={styles.detailRow}>
                   <span className={styles.detailLabel}>Status</span>
-                  <span className={`badge badge--${selectedStudent.status}`}>
+                  <span className={`badge badge--${displayStatus(selectedStudent, now)}`}>
                     <span className="badge__dot"></span>
-                    {STUDENT_STATUS_LABELS[selectedStudent.status]}
+                    {STUDENT_STATUS_LABELS[displayStatus(selectedStudent, now)]}
                   </span>
                 </div>
 

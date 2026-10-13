@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { DEFAULT_API_URL, STORAGE_KEYS } from '../utils/constants';
+import { DEFAULT_API_URL, STORAGE_KEYS, CLIENT_HEADER } from '../utils/constants';
 
 class ApiService {
   constructor() {
@@ -93,6 +93,8 @@ class ApiService {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        // Penanda aplikasi resmi (kebijakan wajib Android) & versi aplikasi (cek versi minimum)
+        'X-CBT-Client': CLIENT_HEADER,
       },
       body: JSON.stringify({
         examCode: examCode.trim().toUpperCase(),

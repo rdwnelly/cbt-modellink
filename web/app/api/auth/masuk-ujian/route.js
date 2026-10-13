@@ -213,8 +213,49 @@ export async function POST(request) {
     const userAgent = request.headers.get('user-agent') || '';
     const deviceType = detectDeviceType(body, userAgent);
 
+    const { data: school } = await supabase
+      .from('schools')
+      .select('settings')
+      .eq('id', schoolId)
+      .maybeSingle();
+    const schoolSettings = school?.settings || {};
+
+    // Aplikasi Android resmi mengirim header X-CBT-Client: android/<versi>
+    const clientHeader = request.headers.get('x-cbt-client') || '';
+    const isAndroidApp = deviceType === 'android' && clientHeader.startsWith('android/');
+
+    // Kebijakan wajib aplikasi Android. Catatan: header bisa dipalsukan; verifikasi kuat butuh Play Integrity.
+    if (policy.require_android && !isAndroidApp) {
+      return NextResponse.json(
+        {
+          error: 'Ujian ini wajib dikerjakan melalui aplikasi Android CBT E School.',
+          requireAndroid: true,
+          androidAppUrl: schoolSettings.android_app_url || null,
+        },
+        { status: 403 }
+      );
+    }
+
     // 2. Cocokkan dengan data Manajemen Kelas untuk identitas yang stabil
     const rosterStudent = await findRosterStudent(supabase, { schoolId, studentId, studentName, studentClass });
+
+    // Kebijakan daftar hadir ketat: hanya siswa terdaftar (dan di kelas peserta, bila ditentukan)
+    if (policy.strict_roster) {
+      const allowedClassIds = Array.isArray(examSession.class_ids) ? examSession.class_ids : [];
+      if (!rosterStudent) {
+        return NextResponse.json(
+          { error: 'Nama Anda tidak ditemukan di daftar siswa. Pilih nama dari daftar kelas atau hubungi guru pengawas.' },
+          { status: 403 }
+        );
+      }
+      if (allowedClassIds.length > 0 && !allowedClassIds.includes(rosterStudent.class_id)) {
+        return NextResponse.json(
+          { error: 'Anda tidak terdaftar sebagai peserta ujian ini. Hubungi guru pengawas.' },
+          { status: 403 }
+        );
+      }
+    }
+
     if (rosterStudent) {
       // Gunakan data resmi agar nama di dashboard & laporan konsisten
       studentName = rosterStudent.full_name;

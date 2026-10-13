@@ -807,6 +807,20 @@ export default function PengaturanPage() {
               </span>
             </div>
 
+            <div className="form-group">
+              <label className="form-label">Tautan Unduh Aplikasi Android</label>
+              <input
+                type="url"
+                className="form-input"
+                placeholder="https://play.google.com/store/apps/details?id=..."
+                value={formData.settings.android_app_url || ''}
+                onChange={(e) => updateSetting('android_app_url', e.target.value.trim())}
+              />
+              <span className="form-hint">
+                Ditampilkan kepada siswa yang membuka ujian berkebijakan &ldquo;Wajib aplikasi Android&rdquo; dari browser.
+              </span>
+            </div>
+
             <div className={styles.formGrid}>
               <div className="form-group">
                 <label className="form-label">Interval Detak Jantung Siswa (Heartbeat)</label>

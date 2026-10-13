@@ -52,6 +52,8 @@ function policyToForm(policy = {}) {
     autoLockOnLimit: policy.auto_lock_on_limit ?? true,
     lateEntryAllowed: policy.late_entry_allowed ?? false,
     lateEntryGraceMinutes: policy.late_entry_grace_minutes ?? 15,
+    strictRoster: policy.strict_roster ?? false,
+    requireAndroid: policy.require_android ?? false,
   };
 }
 
@@ -62,6 +64,8 @@ function formToPolicy(formData) {
     auto_lock_on_limit: formData.autoLockOnLimit,
     late_entry_allowed: formData.lateEntryAllowed,
     late_entry_grace_minutes: Math.max(0, Math.min(240, parseInt(formData.lateEntryGraceMinutes, 10) || 0)),
+    strict_roster: formData.strictRoster,
+    require_android: formData.requireAndroid,
   };
 }
 
@@ -111,6 +115,14 @@ function SecurityPolicyFields({ formData, setFormData }) {
           <span>menit setelah ujian dimulai (siswa yang sudah masuk tetap bisa melanjutkan)</span>
         </label>
       )}
+      <label style={policyLabelStyle}>
+        <input type="checkbox" checked={formData.strictRoster} onChange={toggle('strictRoster')} />
+        <span>Hanya siswa terdaftar di Manajemen Kelas yang boleh masuk (cegah nama palsu / joki)</span>
+      </label>
+      <label style={policyLabelStyle}>
+        <input type="checkbox" checked={formData.requireAndroid} onChange={toggle('requireAndroid')} />
+        <span>Wajib memakai aplikasi Android CBT (tolak masuk dari browser)</span>
+      </label>
     </div>
   );
 }

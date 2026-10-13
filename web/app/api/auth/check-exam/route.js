@@ -15,7 +15,7 @@ async function checkExam(examCode) {
   // Cari sesi ujian berdasarkan kode
   const { data: session, error } = await supabase
     .from('exam_sessions')
-    .select('id, title, duration_minutes, status, start_time, school_id, class_ids')
+    .select('id, title, duration_minutes, status, start_time, school_id, class_ids, security_policy')
     .eq('exam_code', examCode.trim().toUpperCase())
     .single();
 
@@ -58,12 +58,27 @@ async function checkExam(examCode) {
     }
   }
 
+  // Info kebijakan agar halaman masuk bisa memberi arahan sebelum siswa mengisi data
+  const policy = session.security_policy || {};
+  let androidAppUrl = null;
+  if (policy.require_android && session.school_id) {
+    const { data: school } = await supabase
+      .from('schools')
+      .select('settings')
+      .eq('id', session.school_id)
+      .maybeSingle();
+    androidAppUrl = school?.settings?.android_app_url || null;
+  }
+
   return NextResponse.json({
     id: session.id,
     title: session.title,
     duration: session.duration_minutes,
     status: session.status,
     classes: classes,
+    requireAndroid: Boolean(policy.require_android),
+    strictRoster: Boolean(policy.strict_roster),
+    androidAppUrl,
   });
 }
 
