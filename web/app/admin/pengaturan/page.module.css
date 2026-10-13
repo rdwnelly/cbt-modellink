@@ -651,3 +651,302 @@
     flex: none;
   }
 }
+
+/* =============================================
+   Integrasi Google Form Otomatis
+   ============================================= */
+.integrationWrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.statusBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--warning-200);
+  background: var(--warning-50);
+}
+
+.statusBannerOk {
+  border-color: var(--success-200);
+  background: var(--success-50);
+}
+
+.statusBannerIcon {
+  color: var(--warning-700);
+  flex-shrink: 0;
+}
+
+.statusBannerOk .statusBannerIcon {
+  color: var(--success-700);
+}
+
+.statusBannerTitle {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.statusBannerText {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.warningNote,
+.infoNote {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
+.warningNote {
+  background: var(--warning-50);
+  border: 1px solid var(--warning-200);
+  color: var(--warning-800);
+}
+
+.infoNote {
+  margin-top: var(--space-3);
+  background: var(--primary-50);
+  border: 1px solid var(--primary-100);
+  color: var(--primary-800);
+}
+
+.warningNote code {
+  font-family: var(--font-mono);
+}
+
+/* Daftar langkah bernomor dengan garis penghubung */
+.stepList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.stepItem {
+  display: flex;
+  gap: var(--space-4);
+  position: relative;
+  padding-bottom: var(--space-6);
+}
+
+.stepItem:last-child {
+  padding-bottom: 0;
+}
+
+.stepItem:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: 34px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--border-color);
+}
+
+.stepNumber {
+  position: relative;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  background: var(--bg-primary);
+  border: 2px solid var(--border-color);
+  color: var(--text-tertiary);
+}
+
+.stepNumberDone {
+  background: var(--success-50);
+  border-color: var(--success-500);
+  color: var(--success-700);
+}
+
+.stepBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding-top: 3px;
+}
+
+.stepTitle {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.stepDesc {
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--text-secondary);
+  max-width: 68ch;
+}
+
+.stepLocked {
+  font-size: var(--text-sm);
+  color: var(--text-tertiary);
+  font-style: italic;
+}
+
+.subSteps {
+  /* Tailwind preflight menghapus penanda daftar, jadi dinyatakan ulang di sini */
+  list-style: decimal;
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.subSteps li::marker {
+  color: var(--text-tertiary);
+  font-weight: 600;
+}
+
+/* Kode keamanan */
+.secretRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.secretValue {
+  padding: 8px var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  letter-spacing: 0.06em;
+  color: var(--text-primary);
+  word-break: break-all;
+}
+
+.scriptBox {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre;
+  overflow-x: auto;
+  resize: vertical;
+}
+
+/* Daftar formulir terdaftar */
+.formList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.formItem {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+}
+
+.formItemMain {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.formItemTitle {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.formItemMeta {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
+.formItemActions {
+  display: flex;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.fieldBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.fieldBadge {
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-tertiary);
+}
+
+.fieldBadgeOn {
+  background: var(--success-50);
+  border-color: var(--success-200);
+  color: var(--success-700);
+}
+
+@media (max-width: 640px) {
+  .stepItem {
+    gap: var(--space-3);
+  }
+
+  /* Banner status: tombol turun ke baris sendiri agar judul tidak terjepit */
+  .statusBanner {
+    flex-wrap: wrap;
+  }
+
+  .statusBanner > button {
+    width: 100%;
+  }
+
+  .formItemActions {
+    width: 100%;
+  }
+
+  .formItemActions > * {
+    flex: 1;
+  }
+}

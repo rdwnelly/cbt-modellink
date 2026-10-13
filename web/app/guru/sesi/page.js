@@ -121,7 +121,12 @@ function GoogleFormIntegration({ session, formData, setFormData, onSessionUpdate
       fontSize: 'var(--text-sm)',
     }}>
       <span style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--text-primary)' }}>
-        Integrasi Google Form (opsional)
+        Integrasi Google Form (pengaturan manual)
+      </span>
+      <span className="form-hint">
+        Cara termudah: minta admin memasang <strong>Integrasi Google Form Otomatis</strong> di
+        Pengaturan &gt; Integrasi Google Form. Setelah terpasang, seluruh sesi yang memakai form tersebut
+        otomatis terhubung tanpa langkah di bawah ini.
       </span>
 
       <span style={{ fontWeight: 600 }}>1. Pra-isi identitas siswa</span>

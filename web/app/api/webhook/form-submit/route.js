@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { normalizeIntegration } from '@/lib/googleForm';
 
 // Perbandingan string waktu-konstan (tanpa modul node:crypto agar tetap jalan di runtime edge)
 function safeEqual(a, b) {
@@ -16,7 +17,8 @@ function safeEqual(a, b) {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // POST: Dipanggil Google Apps Script (trigger onFormSubmit) saat siswa mengirim Google Form.
-// Body: { studentSessionId, secret } — secret per sesi ujian dari panel Integrasi Google Form.
+// Body: { studentSessionId, secret } — secret integrasi sekolah (Pengaturan > Integrasi Google Form)
+// atau secret per sesi ujian (cara manual lama di modal Edit Sesi).
 export async function POST(request) {
   try {
     const body = await request.json().catch(() => ({}));
@@ -30,12 +32,29 @@ export async function POST(request) {
     const supabase = createAdminClient();
     const { data: studentSession } = await supabase
       .from('student_sessions')
-      .select('id, status, exam_sessions!inner(security_policy)')
+      .select('id, status, exam_sessions!inner(school_id, security_policy)')
       .eq('id', studentSessionId)
       .maybeSingle();
 
-    const expectedSecret = studentSession?.exam_sessions?.security_policy?.webhook_secret;
-    if (!studentSession || !safeEqual(secret, expectedSecret)) {
+    let authorized = false;
+    if (studentSession) {
+      // 1. Secret per sesi ujian (integrasi manual)
+      authorized = safeEqual(secret, studentSession.exam_sessions?.security_policy?.webhook_secret);
+
+      // 2. Secret integrasi tingkat sekolah (integrasi otomatis)
+      if (!authorized && studentSession.exam_sessions?.school_id) {
+        const { data: school } = await supabase
+          .from('schools')
+          .select('settings')
+          .eq('id', studentSession.exam_sessions.school_id)
+          .maybeSingle();
+
+        const integration = normalizeIntegration(school?.settings);
+        authorized = integration.enabled && safeEqual(secret, integration.webhook_secret);
+      }
+    }
+
+    if (!authorized) {
       // Respons sama untuk sesi tidak ada & secret salah agar ID sesi tidak bisa ditebak
       return NextResponse.json({ error: 'Tidak diizinkan.' }, { status: 403 });
     }

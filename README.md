@@ -104,7 +104,16 @@ npx expo start
 7. **Satu Sesi per Siswa**: Siswa yang masuk ulang melanjutkan sesi lama (status & pelanggaran tetap). Membuka akun di perangkat lain menghentikan perangkat lama dan tercatat sebagai pelanggaran.
 8. **Deteksi Siswa Terputus**: Dashboard menandai siswa yang tidak mengirim heartbeat > 45 detik (offline / skrip pemantau dimatikan).
 9. **Kebijakan per Sesi**: batas terlambat masuk, roster ketat (hanya siswa terdaftar), wajib aplikasi Android, dan token Izin Salin-Tempel individual.
-10. **Integrasi Google Form**: pra-isi identitas siswa ke form, serta penanda "Selesai" otomatis lewat Apps Script (`docs/apps-script-form-submit.gs`, atur di Edit Sesi > Integrasi Google Form).
+10. **Integrasi Google Form Otomatis**: pasang sekali per Google Form lewat **Pengaturan > Integrasi Google Form**. Identitas siswa (nama, kelas, NIS) terisi otomatis di formulir, dan status siswa langsung menjadi "Selesai" begitu formulir dikirim.
+
+### Integrasi Google Form Otomatis
+Admin membuka **Pengaturan > Integrasi Google Form**, lalu mengikuti 4 langkah di halaman tersebut:
+1. Buat kode keamanan sekolah (sekali saja).
+2. Salin skrip pemasangan yang sudah terisi alamat server dan kode keamanan.
+3. Di Google Form: menu titik tiga > **Apps Script**, tempel skrip, pilih fungsi `pasangIntegrasiCBT`, klik **Run**, lalu izinkan akses.
+4. Klik **Periksa Sekarang**; formulir yang berhasil dipasang akan muncul di daftar.
+
+Skrip (`docs/apps-script-form-submit.gs`) menambahkan pertanyaan "ID Sesi CBT" di akhir formulir, memasang pemicu kirim formulir, mendeteksi pertanyaan Nama/Kelas/NIS, lalu mendaftarkan formulir ke server. Setiap sesi ujian yang memakai formulir tersebut otomatis terhubung, termasuk sesi yang sudah dibuat sebelumnya. Pengaturan manual per sesi di **Edit Sesi > Integrasi Google Form** tetap tersedia sebagai cadangan.
 
 ### Pengaturan Opsional
 - **Cloudflare Turnstile** (anti-bot di halaman masuk web): isi `NEXT_PUBLIC_TURNSTILE_SITE_KEY` dan `TURNSTILE_SECRET_KEY` di `.env.local`.

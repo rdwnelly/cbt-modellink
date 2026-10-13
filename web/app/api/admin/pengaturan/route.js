@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireStaff } from '@/lib/auth';
+import { normalizeIntegration } from '@/lib/googleForm';
 
 // GET: Ambil data pengaturan sekolah & statistik instansi
 export async function GET(request) {
@@ -66,6 +67,7 @@ export async function GET(request) {
           ...defaultSettings.default_security_policy,
           ...((school.settings && school.settings.default_security_policy) || {}),
         },
+        google_form: normalizeIntegration(school.settings),
       },
     };
 
@@ -104,12 +106,25 @@ export async function PUT(request) {
     }
 
 
+    // google_form dikelola server (secret & daftar form terdaftar) — nilai dari klien diabaikan
+    const { data: currentSchool } = await adminSupabase
+      .from('schools')
+      .select('settings')
+      .eq('id', profile.school_id)
+      .maybeSingle();
+
+    const nextSettings = { ...(settings || {}) };
+    delete nextSettings.google_form;
+    if (currentSchool?.settings?.google_form) {
+      nextSettings.google_form = currentSchool.settings.google_form;
+    }
+
     const { data: updatedSchool, error: updateError } = await adminSupabase
       .from('schools')
       .update({
         name: name.trim(),
         code: code.trim().toUpperCase(),
-        settings: settings || {},
+        settings: nextSettings,
         updated_at: new Date().toISOString(),
       })
       .eq('id', profile.school_id)

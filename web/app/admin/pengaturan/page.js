@@ -29,13 +29,16 @@ import {
   ShieldCheck,
   Check,
   RefreshCw,
+  Link2,
 } from 'lucide-react';
+import GoogleFormIntegrationPanel from '@/components/GoogleFormIntegrationPanel';
 import styles from './page.module.css';
 
 export default function PengaturanPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [activeTab, setActiveTab] = useState('school'); // 'school' | 'security' | 'system' | 'stats'
+  // 'school' | 'security' | 'integrasi' | 'system' | 'stats'
+  const [activeTab, setActiveTab] = useState('school');
   const [stats, setStats] = useState({ classes: 0, students: 0, sessions: 0, teachers: 0 });
   const [toast, setToast] = useState(null);
   const [hasChanges, setHasChanges] = useState(false);
@@ -320,6 +323,15 @@ export default function PengaturanPage() {
         >
           <ShieldAlert className="w-4 h-4" />
           <span>Kebijakan Keamanan</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('integrasi')}
+          className={`${styles.tabBtn} ${activeTab === 'integrasi' ? styles.active : ''}`}
+        >
+          <Link2 className="w-4 h-4" />
+          <span>Integrasi Google Form</span>
         </button>
 
         <button
@@ -769,7 +781,34 @@ export default function PengaturanPage() {
         </div>
       )}
 
-      {/* Tab 3: Sistem & Koneksi Kiosk */}
+      {/* Tab 3: Integrasi Google Form Otomatis */}
+      {activeTab === 'integrasi' && (
+        <div className="card" style={{ maxWidth: 980 }}>
+          <div className="card__header">
+            <div className={styles.cardTitleRow}>
+              <div className={styles.cardIconWrap}>
+                <Link2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className={styles.cardTitle}>Integrasi Google Form Otomatis</h3>
+                <p className={styles.cardSubtitle}>
+                  Pasang sekali per Google Form: identitas siswa terisi otomatis dan status ujian langsung
+                  selesai saat siswa mengirim jawaban.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="card__body">
+            <GoogleFormIntegrationPanel
+              integration={formData.settings.google_form}
+              onRefresh={fetchSettings}
+              showToast={showToast}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Tab 4: Sistem & Koneksi Kiosk */}
       {activeTab === 'system' && (
         <div className="card" style={{ maxWidth: 860 }}>
           <div className="card__header">

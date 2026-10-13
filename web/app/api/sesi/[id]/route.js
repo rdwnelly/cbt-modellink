@@ -3,7 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { requireStaff } from '@/lib/auth';
 import { generateCode } from '@/lib/utils';
 import { sanitizeSecurityPolicy } from '@/lib/policy';
-import { parsePrefillLink, extractGoogleFormId } from '@/lib/googleForm';
+import { parsePrefillLink, extractGoogleFormId, normalizeIntegration } from '@/lib/googleForm';
 
 // GET: Detail sesi ujian untuk guru / admin di sekolah yang sama
 export async function GET(request, { params }) {
@@ -153,7 +153,8 @@ export async function PUT(request, { params }) {
       updateData.security_policy = basePolicy;
     }
 
-    // Form diganti ke Google Form lain tanpa tautan pra-isi baru → pemetaan entry lama tidak berlaku
+    // Google Form diganti tanpa tautan pra-isi baru: pakai pemetaan form terdaftar bila ada,
+    // selain itu buang pemetaan lama karena nomor entry-nya milik form yang berbeda.
     if (updateData.google_form_url && typeof body.prefillLink !== 'string') {
       const { data: currentForm } = await admin
         .from('exam_sessions')
@@ -161,13 +162,25 @@ export async function PUT(request, { params }) {
         .eq('id', id)
         .eq('school_id', schoolId)
         .single();
-      const policyNow = updateData.security_policy || currentForm?.security_policy || {};
-      if (
-        policyNow.form_prefill &&
-        extractGoogleFormId(updateData.google_form_url) !== extractGoogleFormId(currentForm?.google_form_url || '')
-      ) {
+
+      const newFormId = extractGoogleFormId(updateData.google_form_url);
+      const formChanged = newFormId !== extractGoogleFormId(currentForm?.google_form_url || '');
+
+      if (formChanged) {
+        const policyNow = updateData.security_policy || currentForm?.security_policy || {};
+        const { data: school } = await admin
+          .from('schools')
+          .select('settings')
+          .eq('id', schoolId)
+          .maybeSingle();
+        const registered = newFormId ? normalizeIntegration(school?.settings).forms[newFormId]?.prefill : null;
+
         updateData.security_policy = { ...policyNow };
-        delete updateData.security_policy.form_prefill;
+        if (registered) {
+          updateData.security_policy.form_prefill = registered;
+        } else {
+          delete updateData.security_policy.form_prefill;
+        }
       }
     }
 

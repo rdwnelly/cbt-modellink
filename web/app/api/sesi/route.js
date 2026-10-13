@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { requireStaff } from '@/lib/auth';
 import { generateCode } from '@/lib/utils';
 import { DEFAULT_SESSION_POLICY, sanitizeSecurityPolicy } from '@/lib/policy';
+import { extractGoogleFormId, normalizeIntegration } from '@/lib/googleForm';
 
 // GET: Daftar sesi ujian untuk seluruh guru & admin di sekolah yang sama
 export async function GET(request) {
@@ -67,6 +68,18 @@ export async function POST(request) {
       );
     }
 
+    // Integrasi otomatis: pakai pemetaan kolom bila Google Form ini sudah didaftarkan sekolah
+    let autoPrefill = null;
+    const newFormId = extractGoogleFormId(googleFormUrl.trim());
+    if (newFormId) {
+      const { data: school } = await admin
+        .from('schools')
+        .select('settings')
+        .eq('id', schoolId)
+        .maybeSingle();
+      autoPrefill = normalizeIntegration(school?.settings).forms[newFormId]?.prefill || null;
+    }
+
     // Generate kode ujian unik (coba ulang bila bentrok dengan kode yang sudah ada)
     let examCode = generateCode(6);
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -95,6 +108,7 @@ export async function POST(request) {
           ...sanitizeSecurityPolicy(securityPolicy),
           // Secret webhook Apps Script (deteksi pengiriman Google Form), selalu dibuat server
           webhook_secret: generateCode(24),
+          ...(autoPrefill ? { form_prefill: autoPrefill } : {}),
         },
         status: 'draft',
       })
