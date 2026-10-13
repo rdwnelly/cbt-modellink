@@ -13,9 +13,7 @@ import {
   Play,
   GraduationCap,
   Wand2,
-  CheckCircle2,
   UserCheck,
-  IdCard,
 } from 'lucide-react';
 import { generateNomorUjian, getOrCreateDeviceId } from '@/lib/utils';
 import QRScannerModal from '@/components/QRScannerModal';
@@ -350,9 +348,14 @@ function MasukUjianContent() {
             </h1>
             <p className={styles.authSubtitle}>
               {step === 1
-                ? 'Scan QR Code atau masukkan kode ujian dari guru Anda'
-                : 'Lengkapi data diri Anda untuk memulai ujian'}
+                ? 'Pindai QR Code atau ketik kode ujian dari guru Anda'
+                : 'Periksa data diri Anda sebelum memulai ujian'}
             </p>
+            <div className={styles.stepper} aria-label={`Langkah ${step} dari 2`}>
+              <span className={`${styles.stepDot} ${styles.stepDotActive}`} />
+              <span className={`${styles.stepDot} ${step === 2 ? styles.stepDotActive : ''}`} />
+              <span className={styles.stepLabel}>Langkah {step} dari 2</span>
+            </div>
           </div>
 
           {step === 1 ? (
@@ -382,19 +385,13 @@ function MasukUjianContent() {
               <button
                 type="button"
                 onClick={() => setShowScannerModal(true)}
-                className="w-full flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl border-2 border-sky-400 bg-gradient-to-r from-sky-50 via-blue-50 to-indigo-50 hover:from-sky-100 hover:to-indigo-100 text-sky-800 font-extrabold text-sm transition-all cursor-pointer shadow-sm hover:shadow-md active:scale-[0.98]"
+                className="btn btn--ghost btn--lg btn--block"
               >
                 <QrCode className="w-5 h-5 text-sky-600" />
-                <span>Scan QR Code Ujian Cepat</span>
+                <span>Pindai QR Code</span>
               </button>
 
-              <div style={{ display: 'flex', alignItems: 'center', margin: '18px 0', gap: '10px' }}>
-                <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }}></div>
-                <span style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
-                  atau ketik manual
-                </span>
-                <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }}></div>
-              </div>
+              <div className={styles.authDivider}>atau ketik kode</div>
 
               <form onSubmit={handleCheckCode}>
                 <div className="form-group">
@@ -402,20 +399,15 @@ function MasukUjianContent() {
                   <input
                     id="kode-ujian"
                     type="text"
-                    className="form-input"
-                    placeholder="Contoh: ABC123"
+                    className={`form-input ${styles.codeInput}`}
+                    placeholder="ABC123"
                     value={kodeUjian}
                     onChange={(e) => setKodeUjian(e.target.value.toUpperCase())}
                     required
                     maxLength={10}
                     autoFocus
-                    style={{
-                      fontSize: '1.5rem',
-                      fontWeight: 700,
-                      textAlign: 'center',
-                      letterSpacing: '0.15em',
-                      textTransform: 'uppercase',
-                    }}
+                    autoComplete="off"
+                    autoCapitalize="characters"
                   />
                   <span className="form-hint">
                     Minta kode ujian dari guru pengawas Anda
@@ -424,9 +416,8 @@ function MasukUjianContent() {
 
                 <button
                   type="submit"
-                  className="btn btn--accent btn--lg"
+                  className={`btn btn--primary btn--lg btn--block ${styles.submitSpacing}`}
                   disabled={loading || kodeUjian.length < 4}
-                  style={{ width: '100%', marginTop: '12px' }}
                 >
                   {loading ? (
                     <>
@@ -455,9 +446,9 @@ function MasukUjianContent() {
               )}
 
               {fromQR && (
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold mb-2">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Terhubung otomatis via QR Code</span>
+                <div className={styles.qrNotice}>
+                  <Sparkles className="w-4 h-4" />
+                  <span>Kode ujian terisi otomatis dari QR Code</span>
                 </div>
               )}
 
@@ -468,7 +459,7 @@ function MasukUjianContent() {
                     <span>{examInfo.title}</span>
                   </span>
                   <span className={styles.authExamDetail}>
-                    Kode: {kodeUjian} • Durasi: {examInfo.duration} menit
+                    Kode {kodeUjian} · Durasi {examInfo.duration} menit
                   </span>
                   {examInfo.strictRoster && (
                     <span className={styles.authExamDetail}>
@@ -479,12 +470,13 @@ function MasukUjianContent() {
               )}
 
               <div className="form-group" style={{ position: 'relative' }}>
-                <label className="form-label" htmlFor="nama">Nama Lengkap Siswa</label>
+                <label className="form-label" htmlFor="nama">Nama lengkap</label>
                 <input
                   id="nama"
                   type="text"
                   className="form-input"
-                  placeholder="Masukkan nama lengkap siswa"
+                  placeholder="Sesuai daftar hadir"
+                  autoComplete="off"
                   value={nama}
                   onChange={(e) => handleNameInput(e.target.value)}
                   onFocus={() => {
@@ -495,52 +487,21 @@ function MasukUjianContent() {
                 />
                 {/* Autocomplete Suggestions Dropdown */}
                 {showSuggestions && nameSuggestions.length > 0 && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: '100%',
-                      left: 0,
-                      right: 0,
-                      zIndex: 20,
-                      background: '#ffffff',
-                      border: '1px solid #e2e8f0',
-                      borderRadius: '12px',
-                      marginTop: '4px',
-                      boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    <div style={{ padding: '6px 12px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', fontSize: '11px', fontWeight: 600, color: '#64748b' }}>
-                      Siswa Terdaftar di {kelas || 'Kelas'}
+                  <div className={styles.suggestions} role="listbox">
+                    <div className={styles.suggestionsHeader}>
+                      Siswa terdaftar di {kelas || 'kelas ini'}
                     </div>
                     {nameSuggestions.map((s) => (
                       <button
                         key={s.id || s.nis || s.full_name}
                         type="button"
+                        role="option"
+                        aria-selected={false}
+                        className={styles.suggestionItem}
                         onClick={() => handleSelectStudentSuggestion(s)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          width: '100%',
-                          padding: '10px 14px',
-                          textAlign: 'left',
-                          background: 'none',
-                          border: 'none',
-                          borderBottom: '1px solid #f1f5f9',
-                          cursor: 'pointer',
-                          fontSize: '13px',
-                          transition: 'background 0.15s ease',
-                        }}
-                        onMouseEnter={(e) => (e.currentTarget.style.background = '#f0f9ff')}
-                        onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
                       >
-                        <span style={{ fontWeight: 600, color: '#1e293b' }}>{s.full_name}</span>
-                        {s.nis && (
-                          <span style={{ fontSize: '11px', color: '#0284c7', background: '#e0f2fe', padding: '2px 8px', borderRadius: '6px', fontWeight: 700, fontFamily: 'monospace' }}>
-                            {s.nis}
-                          </span>
-                        )}
+                        <span className={styles.suggestionName}>{s.full_name}</span>
+                        {s.nis && <span className={styles.suggestionNis}>{s.nis}</span>}
                       </button>
                     ))}
                   </div>
@@ -548,10 +509,8 @@ function MasukUjianContent() {
               </div>
 
               <div className="form-group">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <label className="form-label" htmlFor="kelas" style={{ margin: 0 }}>
-                    Kelas / Rombel Terdaftar <span style={{ color: 'var(--danger-500)' }}>*</span>
-                  </label>
+                <div className={styles.labelRow}>
+                  <label className="form-label" htmlFor="kelas">Kelas</label>
                   {classesList.length > 0 && (
                     <button
                       type="button"
@@ -559,23 +518,15 @@ function MasukUjianContent() {
                         setIsManualClass(!isManualClass);
                         if (!isManualClass) setKelas('');
                       }}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: 'var(--primary-600)',
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        padding: 0
-                      }}
+                      className={styles.labelAction}
                     >
-                      {isManualClass ? '← Pilih dari Dropdown' : 'Ketik Manual?'}
+                      {isManualClass ? 'Pilih dari daftar' : 'Ketik manual'}
                     </button>
                   )}
                 </div>
 
                 {!isManualClass && classesList.length > 0 ? (
-                  <div style={{ position: 'relative' }}>
+                  <div>
                     <select
                       id="kelas"
                       className="form-select"
@@ -589,15 +540,15 @@ function MasukUjianContent() {
                         }
                       }}
                       required
-                      style={{ width: '100%', appearance: 'auto', cursor: 'pointer', fontWeight: 600 }}
+                      style={{ width: '100%' }}
                     >
-                      <option value="">-- Pilih Kelas / Rombel Terdaftar --</option>
+                      <option value="">Pilih kelas Anda</option>
                       {classesList.map((cls) => (
                         <option key={cls.id || cls.name} value={cls.name}>
-                          {cls.name} {cls.grade ? `(Kelas ${cls.grade})` : ''} {cls.academic_year ? `• ${cls.academic_year}` : ''}
+                          {cls.name}{cls.academic_year ? ` · ${cls.academic_year}` : ''}
                         </option>
                       ))}
-                      <option value="__manual__">➕ Kelas saya tidak tercantum (Ketik manual)</option>
+                      <option value="__manual__">Kelas saya tidak ada di daftar…</option>
                     </select>
                   </div>
                 ) : (
@@ -617,112 +568,56 @@ function MasukUjianContent() {
                   />
                 )}
 
-                <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)', marginTop: 4, display: 'block' }}>
-                  {!isManualClass && classesList.length > 0
-                    ? 'Pilih rombel resmi yang telah didaftarkan pihak sekolah di Manajemen Kelas.'
-                    : 'Ketik nama rombel Anda secara lengkap.'}
-                </span>
+                {(isManualClass || classesList.length === 0) && (
+                  <span className="form-hint">Ketik nama kelas lengkap, misalnya XII IPA 1.</span>
+                )}
               </div>
 
               <div className="form-group">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <label className="form-label" htmlFor="nomorUjian" style={{ margin: 0, fontWeight: 700 }}>
-                      Nomor Peserta Ujian
-                    </label>
-                    {isAutoGenerated && (
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          padding: '2px 7px',
-                          borderRadius: '9999px',
-                          background: '#ecfdf5',
-                          color: '#059669',
-                          border: '1px solid #a7f3d0',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '3px',
-                        }}
-                      >
-                        <CheckCircle2 style={{ width: '10px', height: '10px' }} />
-                        Otomatis
-                      </span>
-                    )}
-                  </div>
-
+                <div className={styles.labelRow}>
+                  <label className="form-label" htmlFor="nomorUjian">
+                    Nomor peserta <span className={styles.optional}>(opsional)</span>
+                  </label>
                   <button
                     type="button"
                     onClick={() => handleAutoGenerate(nama, kelas)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#0284c7',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      padding: 0,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                    }}
-                    title="Generate ulang Nomor Ujian sesuai standar"
+                    className={styles.labelAction}
+                    title="Buat nomor peserta otomatis"
                   >
-                    <Wand2 style={{ width: '12px', height: '12px' }} />
-                    <span>Generate Otomatis</span>
+                    <Wand2 className="w-3.5 h-3.5" />
+                    <span>Buat otomatis</span>
                   </button>
                 </div>
 
-                <div style={{ position: 'relative' }}>
-                  <input
-                    id="nomorUjian"
-                    type="text"
-                    className="form-input"
-                    placeholder="Contoh: 09-001-023-4"
-                    value={nomorUjian}
-                    onChange={(e) => handleNomorUjianInput(e.target.value)}
-                    style={{
-                      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                      fontWeight: 700,
-                      letterSpacing: '0.08em',
-                      fontSize: '1rem',
-                      color: '#0f172a',
-                      background: isAutoGenerated ? '#f8fafc' : '#ffffff',
-                    }}
-                  />
-                  <div
-                    style={{
-                      position: 'absolute',
-                      right: '12px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      pointerEvents: 'none',
-                      color: '#94a3b8',
-                    }}
-                  >
-                    <IdCard style={{ width: '18px', height: '18px' }} />
-                  </div>
-                </div>
+                <input
+                  id="nomorUjian"
+                  type="text"
+                  className={`form-input ${styles.monoInput}`}
+                  placeholder="09-001-023-4"
+                  value={nomorUjian}
+                  onChange={(e) => handleNomorUjianInput(e.target.value)}
+                  autoComplete="off"
+                />
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', marginTop: 5 }}>
-                  {matchedStudent ? (
-                    <span style={{ fontSize: '11px', color: '#059669', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}>
-                      <UserCheck style={{ width: '12px', height: '12px' }} />
-                      Terdaftar: {matchedStudent.full_name} ({kelas})
-                    </span>
-                  ) : (
-                    <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)' }}>
-                      Nomor Ujian digenerate otomatis standar kartu (09-001-XXX-X) atau isi manual sesuai kartu ujian Anda.
-                    </span>
-                  )}
-                </div>
+                {matchedStudent ? (
+                  <span className={styles.matchNotice}>
+                    <UserCheck className="w-3.5 h-3.5" />
+                    Terdaftar: {matchedStudent.full_name} ({kelas})
+                  </span>
+                ) : (
+                  <span className="form-hint">
+                    {isAutoGenerated
+                      ? 'Nomor dibuat otomatis. Ganti bila berbeda dengan kartu ujian Anda.'
+                      : 'Isi sesuai kartu ujian. Jika kosong, nomor dibuat otomatis.'}
+                  </span>
+                )}
               </div>
 
               {TURNSTILE_SITE_KEY && (
                 <div ref={turnstileContainerRef} style={{ display: 'flex', justifyContent: 'center', margin: '8px 0' }} />
               )}
 
-              <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
+              <div className={styles.actionRow}>
                 <button
                   type="button"
                   className="btn btn--ghost btn--lg"
@@ -759,7 +654,7 @@ function MasukUjianContent() {
           <div className={styles.authFooter}>
             <Link href="/login" className={`${styles.authLink} inline-flex items-center gap-1.5`}>
               <GraduationCap className="w-4 h-4 text-sky-600" />
-              <span>Guru? Login ke dashboard di sini</span>
+              <span>Masuk sebagai guru</span>
             </Link>
           </div>
         </div>

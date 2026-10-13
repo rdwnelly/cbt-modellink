@@ -594,171 +594,137 @@ export default function DashboardPage() {
                  activeSession.status === 'draft' ? 'Draf' : 'Selesai'}
               </span>
               <span className={styles.headerSessionName}>{activeSession.title}</span>
-              <span className={styles.headerExamCode}>
-                Kode: <strong>{activeSession.exam_code}</strong>
-                <button
-                  className={styles.copyBtn}
-                  onClick={() => {
-                    copyToClipboard(activeSession.exam_code);
-                    addToast('info', 'Disalin', 'Kode ujian disalin ke clipboard');
-                  }}
-                  title="Salin kode"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  className={styles.copyBtn}
-                  onClick={() => setShowQRModal(true)}
-                  title="Tampilkan QR Code Ujian"
-                >
-                  <QrCode className="w-3.5 h-3.5" />
-                </button>
-              </span>
+              <button
+                type="button"
+                className={styles.codeChip}
+                onClick={() => {
+                  copyToClipboard(activeSession.exam_code);
+                  addToast('info', 'Disalin', 'Kode ujian disalin ke clipboard');
+                }}
+                title="Salin kode ujian"
+              >
+                <span className={styles.codeChipLabel}>Kode</span>
+                <strong>{activeSession.exam_code}</strong>
+                <Copy className="w-3.5 h-3.5" />
+              </button>
             </div>
           )}
         </div>
+
         <div className={styles.headerActions}>
+          {/* Waktu sesi */}
           {activeSession?.status === 'active' && sessionRemainingSeconds !== null && (
-            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl shadow-xs">
-              <span className={`text-xs font-bold font-mono inline-flex items-center gap-1 ${
-                sessionRemainingSeconds <= 300
-                  ? 'text-rose-600 animate-pulse'
-                  : sessionRemainingSeconds <= 600
-                  ? 'text-amber-600'
-                  : 'text-slate-700'
-              }`}>
-                <Clock className="w-3.5 h-3.5" />
-                <span>{formatTimer(sessionRemainingSeconds)}</span>
+            <div className={styles.timeGroup}>
+              <span
+                className={`${styles.timeValue} ${
+                  sessionRemainingSeconds <= 300 ? styles.timeCritical : sessionRemainingSeconds <= 600 ? styles.timeWarning : ''
+                }`}
+                title="Sisa waktu sesi"
+              >
+                <Clock className="w-4 h-4" />
+                {formatTimer(sessionRemainingSeconds)}
               </span>
-              <div className="flex items-center gap-1 border-l border-slate-200 pl-2">
-                <button
-                  type="button"
-                  onClick={() => handleExtendDuration(5)}
-                  className="px-2 py-0.5 rounded text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-sky-600 transition-colors cursor-pointer"
-                  title="Tambah 5 Menit ke Semua Siswa"
-                >
-                  +5m
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleExtendDuration(10)}
-                  className="px-2 py-0.5 rounded text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-sky-600 transition-colors cursor-pointer"
-                  title="Tambah 10 Menit ke Semua Siswa"
-                >
-                  +10m
-                </button>
-              </div>
+              <button type="button" onClick={() => handleExtendDuration(5)} className={styles.timeBtn} title="Tambah 5 menit untuk semua siswa">
+                +5 mnt
+              </button>
+              <button type="button" onClick={() => handleExtendDuration(10)} className={styles.timeBtn} title="Tambah 10 menit untuk semua siswa">
+                +10 mnt
+              </button>
             </div>
           )}
 
+          {/* Kendali sesi */}
           {activeSession?.status === 'draft' && (
-            <button className="btn btn--accent inline-flex items-center gap-1.5" onClick={() => handleSessionAction('active')}>
+            <button className="btn btn--accent" onClick={() => handleSessionAction('active')}>
               <Play className="w-4 h-4 fill-white" />
               <span>Mulai Ujian</span>
             </button>
           )}
           {activeSession?.status === 'active' && (
             <>
-              <button className="btn btn--warning btn--sm inline-flex items-center gap-1" onClick={() => handleSessionAction('paused')}>
-                <Pause className="w-3.5 h-3.5" />
+              <button className="btn btn--ghost" onClick={() => handleSessionAction('paused')}>
+                <Pause className="w-4 h-4 text-amber-600" />
                 <span>Jeda</span>
               </button>
-              <button className="btn btn--danger btn--sm inline-flex items-center gap-1" onClick={() => handleSessionAction('ended')}>
-                <Square className="w-3.5 h-3.5" />
+              <button className="btn btn--danger-soft" onClick={() => handleSessionAction('ended')}>
+                <Square className="w-4 h-4" />
                 <span>Akhiri</span>
               </button>
             </>
           )}
           {activeSession?.status === 'paused' && (
             <>
-              <button className="btn btn--accent btn--sm inline-flex items-center gap-1" onClick={() => handleSessionAction('active')}>
-                <Play className="w-3.5 h-3.5 fill-white" />
+              <button className="btn btn--accent" onClick={() => handleSessionAction('active')}>
+                <Play className="w-4 h-4 fill-white" />
                 <span>Lanjutkan</span>
               </button>
-              <button className="btn btn--danger btn--sm inline-flex items-center gap-1" onClick={() => handleSessionAction('ended')}>
-                <Square className="w-3.5 h-3.5" />
+              <button className="btn btn--danger-soft" onClick={() => handleSessionAction('ended')}>
+                <Square className="w-4 h-4" />
                 <span>Akhiri</span>
               </button>
             </>
           )}
 
-          {/* Audio Chime Notification Toggle for Teacher */}
+          <span className={styles.toolbarDivider} aria-hidden="true" />
+
+          {/* Alat pengawas */}
           <button
             type="button"
-            className="btn btn--ghost btn--sm inline-flex items-center gap-1.5"
+            className="btn btn--ghost btn--icon"
             onClick={() => {
               const nextState = !proctorAudioEnabled;
               setProctorAudioEnabled(nextState);
               if (nextState) playProctorNoticeChime();
               addToast('info', 'Audio Pengawas', nextState ? 'Notifikasi suara aktif' : 'Notifikasi suara dibisukan');
             }}
-            title={proctorAudioEnabled ? 'Notifikasi Suara Pengawas Aktif' : 'Notifikasi Suara Pengawas Dibisukan'}
+            title={proctorAudioEnabled ? 'Notifikasi suara aktif (klik untuk bisukan)' : 'Notifikasi suara dibisukan (klik untuk aktifkan)'}
+            aria-label={proctorAudioEnabled ? 'Bisukan notifikasi suara' : 'Aktifkan notifikasi suara'}
+            aria-pressed={proctorAudioEnabled}
           >
             {proctorAudioEnabled ? (
-              <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
+              <Volume2 className="w-4 h-4 text-emerald-600" />
             ) : (
-              <VolumeX className="w-3.5 h-3.5 text-slate-400" />
+              <VolumeX className="w-4 h-4 text-slate-400" />
             )}
-            <span className="hidden sm:inline">{proctorAudioEnabled ? 'Audio Aktif' : 'Bisu'}</span>
           </button>
-
           <button
-            className="btn btn--secondary btn--sm inline-flex items-center gap-1.5"
+            className="btn btn--ghost"
             onClick={() => setShowQRModal(true)}
-            title="Tampilkan QR Code Ujian Cepat"
+            title="Tampilkan QR Code untuk siswa"
           >
-            <QrCode className="w-3.5 h-3.5" />
-            <span>QR Code</span>
+            <QrCode className="w-4 h-4" />
+            <span className={styles.toolLabel}>QR Code</span>
           </button>
-          <button className="btn btn--ghost btn--sm inline-flex items-center gap-1.5" onClick={() => setShowTokenModal(true)}>
-            <Key className="w-3.5 h-3.5" />
-            <span>Token</span>
+          <button className="btn btn--ghost" onClick={() => setShowTokenModal(true)} title="Buat token buka kunci / izin">
+            <Key className="w-4 h-4" />
+            <span className={styles.toolLabel}>Token</span>
           </button>
         </div>
       </header>
 
-      {/* Stats Cards */}
+      {/* Stats Cards — klik untuk memfilter daftar peserta */}
       <div className={styles.statsGrid}>
-        <div
-          className={`${styles.statCard} cursor-pointer`}
-          onClick={() => setFilterStatus('all')}
-          title="Klik untuk filter semua peserta"
-        >
-          <div className={styles.statValue}>{stats.total}</div>
-          <div className={styles.statLabel}>Total Peserta</div>
-        </div>
-        <div
-          className={`${styles.statCard} ${styles.statActive} cursor-pointer`}
-          onClick={() => setFilterStatus('active')}
-          title="Klik untuk filter peserta sedang ujian"
-        >
-          <div className={styles.statValue}>{stats.active}</div>
-          <div className={styles.statLabel}>Sedang Ujian</div>
-        </div>
-        <div
-          className={`${styles.statCard} ${styles.statLocked} cursor-pointer`}
-          onClick={() => setFilterStatus('locked')}
-          title="Klik untuk filter peserta terkunci"
-        >
-          <div className={styles.statValue}>{stats.locked}</div>
-          <div className={styles.statLabel}>Terkunci</div>
-        </div>
-        <div
-          className={`${styles.statCard} ${styles.statCompleted} cursor-pointer`}
-          onClick={() => setFilterStatus('completed')}
-          title="Klik untuk filter peserta selesai"
-        >
-          <div className={styles.statValue}>{stats.completed}</div>
-          <div className={styles.statLabel}>Selesai</div>
-        </div>
-        <div
-          className={`${styles.statCard} ${styles.statViolations} cursor-pointer`}
-          onClick={() => setFilterStatus('at_risk')}
-          title="Klik untuk filter peserta rawan"
-        >
-          <div className={styles.statValue}>{stats.totalViolations}</div>
-          <div className={styles.statLabel}>Pelanggaran</div>
-        </div>
+        {[
+          { key: 'all', value: stats.total, label: 'Total Peserta', tone: '' },
+          { key: 'active', value: stats.active, label: 'Sedang Ujian', tone: styles.statActive },
+          { key: 'locked', value: stats.locked, label: 'Terkunci', tone: styles.statLocked },
+          { key: 'completed', value: stats.completed, label: 'Selesai', tone: styles.statCompleted },
+          { key: 'at_risk', value: stats.totalViolations, label: 'Pelanggaran', tone: styles.statViolations },
+        ].map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            className={`${styles.statCard} ${item.tone} ${filterStatus === item.key ? styles.statCardSelected : ''}`}
+            onClick={() => setFilterStatus(item.key)}
+            aria-pressed={filterStatus === item.key}
+          >
+            <span className={styles.statLabel}>
+              <span className={styles.statDot} />
+              {item.label}
+            </span>
+            <span className={styles.statValue}>{item.value}</span>
+          </button>
+        ))}
       </div>
 
       {/* Main Content Grid */}
@@ -790,20 +756,20 @@ export default function DashboardPage() {
               </div>
 
               {/* Sort By Dropdown */}
-              <div className="flex items-center gap-1.5 text-xs text-slate-600">
-                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+              <label className={styles.sortControl}>
+                <ArrowUpDown className="w-4 h-4 text-slate-400" />
+                <span className="sr-only">Urutkan</span>
                 <select
-                  className="form-select py-1.5 text-xs"
+                  className={`form-select ${styles.sortSelect}`}
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
-                  style={{ minWidth: '150px' }}
                 >
                   <option value="violations">Pelanggaran Terbanyak</option>
                   <option value="locked_first">Terkunci Dahulu</option>
                   <option value="name">Nama Siswa (A-Z)</option>
                   <option value="last_seen">Terakhir Aktif</option>
                 </select>
-              </div>
+              </label>
             </div>
           </div>
 
@@ -834,7 +800,8 @@ export default function DashboardPage() {
               onClick={() => setFilterStatus('at_risk')}
               className={`${styles.filterPill} ${filterStatus === 'at_risk' ? styles.filterPillActive : ''}`}
             >
-              <span>⚠️ Rawan (≥3x)</span>
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+              <span>Rawan (≥3x)</span>
               <span className={styles.filterCount}>{stats.atRisk}</span>
             </button>
 
@@ -843,7 +810,8 @@ export default function DashboardPage() {
               onClick={() => setFilterStatus('active')}
               className={`${styles.filterPill} ${filterStatus === 'active' ? styles.filterPillActive : ''}`}
             >
-              <span>🟢 Sedang Ujian</span>
+              <span className={styles.liveDot} aria-hidden="true" />
+              <span>Sedang Ujian</span>
               <span className={styles.filterCount}>{stats.active}</span>
             </button>
 

@@ -9,9 +9,7 @@ import {
   AlertTriangle,
   Lock,
   CheckCircle2,
-  Sparkles,
   Clock,
-  Volume2,
   WifiOff,
   Maximize2,
   KeyRound,
@@ -804,6 +802,8 @@ export default function UjianPage() {
     setWarning({
       type,
       message: customMessage || VIOLATION_LABELS[type] || type,
+      // Pesan informasi (sisa waktu, tambahan waktu) tampil sebagai info, bukan pelanggaran
+      isInfo: Boolean(customMessage),
     });
 
     clearTimeout(warningTimeoutRef.current);
@@ -961,47 +961,52 @@ export default function UjianPage() {
   if (status === 'locked') {
     return (
       <div className={styles.lockedScreen}>
-        <div className={styles.lockedIcon}>
-          <Lock className="w-12 h-12 text-amber-500 mx-auto" />
-        </div>
-        <h2 className={styles.lockedTitle}>Sesi Anda Terkunci</h2>
-        <p className={styles.lockedMessage}>
-          Anda telah mencapai batas pelanggaran ({violationCount}/{maxViolations}).
-          Silakan minta token buka kunci ke guru pengawas atau tunggu reset dari dashboard.
-        </p>
-
-        <form onSubmit={handleUnlockWithToken} style={{ marginTop: '1.25rem', width: '100%', maxWidth: '380px' }}>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <input
-              type="text"
-              placeholder="KODE TOKEN GURU"
-              value={unlockToken}
-              onChange={(e) => setUnlockToken(e.target.value.toUpperCase())}
-              maxLength={8}
-              className="form-input"
-              style={{ textTransform: 'uppercase', letterSpacing: '3px', textAlign: 'center', fontWeight: 'bold' }}
-            />
-            <button type="submit" className="btn btn--primary" disabled={submittingToken || !unlockToken.trim()}>
-              {submittingToken ? '...' : 'Buka Kunci'}
-            </button>
+        <div className={styles.statusCard}>
+          <div className={`${styles.statusIcon} ${styles.statusIconDanger}`}>
+            <Lock className="w-7 h-7" />
           </div>
-          {tokenError && (
-            <p style={{ color: '#ef4444', fontSize: '0.875rem', marginTop: '8px', fontWeight: 500 }} className="inline-flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
-              <span>{tokenError}</span>
-            </p>
-          )}
-          {tokenSuccess && (
-            <p style={{ color: '#10b981', fontSize: '0.875rem', marginTop: '8px', fontWeight: 500 }} className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-              <span>{tokenSuccess}</span>
-            </p>
-          )}
-        </form>
+          <h2 className={styles.statusTitle}>Sesi Anda terkunci</h2>
+          <p className={styles.statusText}>
+            Anda mencapai batas pelanggaran (<strong>{violationCount}/{maxViolations}</strong>).
+            Angkat tangan dan minta <strong>token buka kunci</strong> kepada guru pengawas,
+            atau tunggu guru membuka kunci dari dashboard.
+          </p>
 
-        <div className={styles.lockedInfo}>
-          <span>Menunggu respon guru secara langsung...</span>
-          <div className="spinner"></div>
+          <form onSubmit={handleUnlockWithToken} className={styles.unlockForm}>
+            <label htmlFor="unlock-token" className="form-label">Token dari guru</label>
+            <div className={styles.unlockRow}>
+              <input
+                id="unlock-token"
+                type="text"
+                placeholder="8 karakter"
+                value={unlockToken}
+                onChange={(e) => setUnlockToken(e.target.value.toUpperCase())}
+                maxLength={8}
+                autoComplete="off"
+                className={`form-input ${styles.tokenInput}`}
+              />
+              <button type="submit" className="btn btn--primary" disabled={submittingToken || !unlockToken.trim()}>
+                {submittingToken ? <span className="spinner spinner--sm"></span> : 'Buka Kunci'}
+              </button>
+            </div>
+            {tokenError && (
+              <p className={styles.formFeedbackError} role="alert">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{tokenError}</span>
+              </p>
+            )}
+            {tokenSuccess && (
+              <p className={styles.formFeedbackSuccess} role="status">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{tokenSuccess}</span>
+              </p>
+            )}
+          </form>
+
+          <div className={styles.waitingNote}>
+            <span className="spinner spinner--sm"></span>
+            <span>Halaman akan terbuka otomatis bila guru membuka kunci.</span>
+          </div>
         </div>
       </div>
     );
@@ -1010,59 +1015,31 @@ export default function UjianPage() {
   if (status === 'completed') {
     return (
       <div className={styles.completedScreen}>
-        <div className={styles.completedIcon}>
-          <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
-        </div>
-        <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginBottom: '8px' }}>
-          Ujian Telah Selesai
-        </h2>
-        <p style={{ color: '#475569', fontSize: '0.95rem', maxWidth: '440px', lineHeight: 1.5, marginBottom: '20px' }}>
-          Waktu ujian telah berakhir atau lembar jawaban Anda telah tersimpan secara resmi.
-        </p>
+        <div className={styles.statusCard}>
+          <div className={`${styles.statusIcon} ${styles.statusIconSuccess}`}>
+            <CheckCircle2 className="w-7 h-7" />
+          </div>
+          <h2 className={styles.statusTitle}>Ujian selesai</h2>
+          <p className={styles.statusText}>
+            Waktu ujian telah berakhir atau jawaban Anda sudah tersimpan. Anda boleh menutup halaman ini.
+          </p>
 
-        <div style={{
-          background: '#f8fafc',
-          border: '1px solid #e2e8f0',
-          borderRadius: '16px',
-          padding: '20px',
-          width: '100%',
-          maxWidth: '420px',
-          textAlign: 'left',
-          marginBottom: '24px',
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-            <span style={{ color: '#64748b', fontSize: '0.85rem' }}>Peserta:</span>
-            <span style={{ fontWeight: 700, color: '#0f172a' }}>{sessionData?.studentName || '-'}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-            <span style={{ color: '#64748b', fontSize: '0.85rem' }}>Kelas:</span>
-            <span style={{ fontWeight: 600, color: '#0f172a' }}>{sessionData?.studentClass || '-'}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-            <span style={{ color: '#64748b', fontSize: '0.85rem' }}>Ujian:</span>
-            <span style={{ fontWeight: 600, color: '#0284c7' }}>{sessionData?.examTitle || '-'}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ color: '#64748b', fontSize: '0.85rem' }}>Catatan Pelanggaran:</span>
-            <span style={{
-              fontWeight: 700,
-              color: violationCount > 0 ? '#ef4444' : '#10b981',
-            }}>
-              {violationCount === 0 ? (
-                <span className="inline-flex items-center gap-1">
-                  <span>0 (Jujur & Tertib)</span>
-                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                </span>
-              ) : (
-                `${violationCount} kali`
-              )}
-            </span>
-          </div>
-        </div>
+          <dl className={styles.summaryList}>
+            <div><dt>Peserta</dt><dd>{sessionData?.studentName || '-'}</dd></div>
+            <div><dt>Kelas</dt><dd>{sessionData?.studentClass || '-'}</dd></div>
+            <div><dt>Ujian</dt><dd>{sessionData?.examTitle || '-'}</dd></div>
+            <div>
+              <dt>Catatan pelanggaran</dt>
+              <dd className={violationCount > 0 ? styles.summaryDanger : styles.summarySuccess}>
+                {violationCount === 0 ? 'Tidak ada' : `${violationCount} kali`}
+              </dd>
+            </div>
+          </dl>
 
-        <a href="/masuk-ujian" className="btn btn--primary" style={{ minWidth: '200px', textAlign: 'center' }}>
-          Kembali ke Beranda
-        </a>
+          <a href="/masuk-ujian" className="btn btn--primary btn--block">
+            Kembali ke halaman masuk
+          </a>
+        </div>
       </div>
     );
   }
@@ -1071,97 +1048,111 @@ export default function UjianPage() {
     <div ref={containerRef} className={styles.examContainer}>
       {/* Warning Overlay */}
       {warning && (
-        <div className={styles.warningOverlay}>
-          <div className={styles.warningContent}>
-            <span className={styles.warningIcon}>
-              <AlertTriangle className="w-5 h-5 text-amber-500 inline" />
-            </span>
+        <div className={styles.warningOverlay} role="alert">
+          <div className={`${styles.warningContent} ${warning.isInfo ? styles.warningInfo : ''}`}>
+            {warning.isInfo ? <Clock className="w-5 h-5 shrink-0" /> : <AlertTriangle className="w-5 h-5 shrink-0" />}
             <span className={styles.warningText}>
-              Pelanggaran Terdeteksi: {warning.message}
+              {warning.isInfo ? warning.message : `Pelanggaran terdeteksi: ${warning.message}`}
             </span>
-            <span className={styles.warningCount}>
-              {violationCount}/{maxViolations}
-            </span>
+            {!warning.isInfo && (
+              <span className={styles.warningCount}>
+                {violationCount}/{maxViolations}
+              </span>
+            )}
           </div>
         </div>
       )}
 
       {/* Exam Header */}
-      <div className={styles.examHeader}>
+      <header className={styles.examHeader}>
         <div className={styles.examInfo}>
-          <span className={`${styles.examTitle} inline-flex items-center gap-1.5`}>
-            <Lock className="w-4 h-4 text-sky-400 shrink-0" />
-            <span>{sessionData?.examTitle || 'Ujian CBT E School'}</span>
-          </span>
-          <div className={styles.examMeta}>
-            {/* Countdown Timer Badge */}
-            {remainingSeconds !== null && (
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition-all ${
-                remainingSeconds <= 300
-                  ? 'bg-rose-50 text-rose-700 border-rose-300 animate-pulse'
-                  : remainingSeconds <= 600
-                  ? 'bg-amber-50 text-amber-800 border-amber-300'
-                  : 'bg-sky-50 text-sky-800 border-sky-200'
-              }`}>
-                <span>{remainingSeconds <= 300 ? <AlertCircle className="w-3.5 h-3.5 text-rose-600" /> : <Clock className="w-3.5 h-3.5" />}</span>
-                <span>Sisa: {formatTimer(remainingSeconds)}</span>
-              </span>
-            )}
-
-            {/* Kompensasi Waktu Tambahan Badge */}
-            {Boolean(sessionData?.extraTimeMinutes > 0) && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-xs animate-fadeIn">
-                <span>+{sessionData.extraTimeMinutes}m Kompensasi</span>
-              </span>
-            )}
-
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Audio Alert</span>
+          <h1 className={styles.examTitle} title={sessionData?.examTitle || 'Ujian CBT E School'}>
+            {sessionData?.examTitle || 'Ujian CBT E School'}
+          </h1>
+          {(sessionData?.studentName || sessionData?.studentClass) && (
+            <span className={styles.examStudent}>
+              {[sessionData?.studentName, sessionData?.studentClass].filter(Boolean).join(' · ')}
             </span>
+          )}
+        </div>
 
-            {!isOnline && (
-              <span className={`${styles.offlineBadge} inline-flex items-center gap-1`}>
-                <WifiOff className="w-3.5 h-3.5" />
-                <span>Offline</span>
-              </span>
-            )}
-            <span className={styles.violationCounter}>
-              Pelanggaran: <strong>{violationCount}/{maxViolations}</strong>
+        <div className={styles.examStatus}>
+          {remainingSeconds !== null && (
+            <div
+              className={`${styles.timerPill} ${
+                remainingSeconds <= 300 ? styles.timerCritical : remainingSeconds <= 600 ? styles.timerWarning : ''
+              }`}
+              aria-label={`Sisa waktu ${formatTimer(remainingSeconds)}`}
+            >
+              <Clock className="w-4 h-4 shrink-0" />
+              <span className={styles.timerValue}>{formatTimer(remainingSeconds)}</span>
+              {Boolean(sessionData?.extraTimeMinutes > 0) && (
+                <span className={styles.extraTime}>+{sessionData.extraTimeMinutes}m</span>
+              )}
+            </div>
+          )}
+
+          <div
+            className={`${styles.violationPill} ${
+              violationCount === 0
+                ? styles.violationSafe
+                : violationCount >= maxViolations - 1
+                ? styles.violationDanger
+                : styles.violationWarn
+            }`}
+            title="Jumlah pelanggaran / batas sebelum terkunci"
+          >
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>
+              <span className={styles.hideOnMobile}>Pelanggaran </span>
+              <strong>{violationCount}/{maxViolations}</strong>
             </span>
           </div>
+
+          {!isOnline && (
+            <span className={styles.offlineBadge}>
+              <WifiOff className="w-4 h-4" />
+              <span className={styles.hideOnMobile}>Offline</span>
+            </span>
+          )}
         </div>
-        <div className="inline-flex items-center gap-2">
+
+        <div className={styles.examActions}>
           <button
             type="button"
-            className="btn btn--ghost btn--sm inline-flex items-center gap-1.5"
+            className="btn btn--ghost"
             onClick={() => { setShowTokenPanel(v => !v); setTokenError(''); }}
+            aria-expanded={showTokenPanel}
           >
             <KeyRound className="w-4 h-4" />
-            <span>Token Guru</span>
+            <span className={styles.hideOnMobile}>Token Guru</span>
           </button>
           {!isFullscreen && (
-            <button className="btn btn--accent btn--sm inline-flex items-center gap-1.5" onClick={() => { initAudio(); requestFullscreen(); }}>
+            <button
+              type="button"
+              className="btn btn--accent"
+              onClick={() => { initAudio(); requestFullscreen(); }}
+            >
               <Maximize2 className="w-4 h-4" />
-              <span>Layar Penuh</span>
+              <span className={styles.hideOnMobile}>Layar Penuh</span>
             </button>
           )}
         </div>
-      </div>
+      </header>
 
       {/* Panel token guru: izin salin-tempel, izin keluar, atau buka kunci */}
       {showTokenPanel && (
-        <form onSubmit={handleUnlockWithToken} className={styles.examHeader} style={{ justifyContent: 'flex-start', gap: '8px', flexWrap: 'wrap' }}>
+        <form onSubmit={handleUnlockWithToken} className={styles.tokenPanel}>
           <input
             type="text"
             placeholder="KODE TOKEN GURU"
             value={unlockToken}
             onChange={(e) => setUnlockToken(e.target.value.toUpperCase())}
             maxLength={8}
-            className="form-input"
-            style={{ maxWidth: '200px', textTransform: 'uppercase', letterSpacing: '3px', textAlign: 'center', fontWeight: 'bold' }}
+            className={`form-input ${styles.tokenInput}`}
+            aria-label="Kode token guru"
           />
-          <button type="submit" className="btn btn--primary btn--sm" disabled={submittingToken || !unlockToken.trim()}>
+          <button type="submit" className="btn btn--primary" disabled={submittingToken || !unlockToken.trim()}>
             {submittingToken ? '...' : 'Gunakan Token'}
           </button>
           {tokenError && <span className="text-xs text-rose-500">{tokenError}</span>}

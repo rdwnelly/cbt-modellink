@@ -181,15 +181,6 @@ export default function GuruLayoutClient({ profile, initials, children }) {
               <span className={styles.userName}>{profile.full_name}</span>
               <span className={styles.userRole}>{profile.role === 'admin' ? 'Administrator' : 'Guru'}</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowLogoutModal(true)}
-              className={styles.logoutIconBtn}
-              title="Keluar dari akun"
-              aria-label="Keluar dari akun"
-            >
-              <LogoutIcon size={16} />
-            </button>
           </div>
           <button
             type="button"

@@ -610,7 +610,7 @@ export default function KelasPage() {
             title="Muat Ulang Data"
           >
             <RefreshCw className="w-4 h-4" />
-            <span className="hidden sm:inline">Refresh</span>
+            <span className="hidden sm:inline">Segarkan</span>
           </button>
           <button
             type="button"
@@ -1589,7 +1589,7 @@ export default function KelasPage() {
               {drawerTab === 'quick_import' && (
                 <form onSubmit={handleQuickImportStudents} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
                   <div className={styles.importGuideBox}>
-                    <strong>💡 Format Mudah (Copy-Paste dari Excel atau Catatan):</strong>
+                    <strong>Format mudah (salin dari Excel atau catatan):</strong>
                     <div style={{ marginTop: 4, fontFamily: 'monospace', fontSize: '11px', color: 'var(--primary-800)' }}>
                       NIS, Nama Lengkap Siswa<br />
                       2001, Amanda Putri<br />

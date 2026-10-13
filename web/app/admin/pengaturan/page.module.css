@@ -625,3 +625,29 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Header halaman seragam: judul & deskripsi di kiri, aksi tetap di kanan (turun ke bawah hanya di layar sempit) */
+.headerLeft {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.headerActions {
+  flex-shrink: 0;
+}
+
+.pageTitle {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.pageSubtitle {
+  max-width: 68ch;
+}
+
+@media (max-width: 768px) {
+  /* Header tersusun vertikal di HP: jangan biarkan flex-basis menjadi tinggi */
+  .headerLeft {
+    flex: none;
+  }
+}

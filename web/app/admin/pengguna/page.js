@@ -556,12 +556,12 @@ export default function PenggunaPage() {
                     </td>
                     <td>
                       <span className={`badge badge--${user.role === 'admin' ? 'active' : 'completed'}`}>
-                        {user.role === 'admin' ? '🛡️ Administrator' : '🎓 Guru'}
+                        {user.role === 'admin' ? <><ShieldCheck className="w-3.5 h-3.5 inline mr-1" />Administrator</> : <><GraduationCap className="w-3.5 h-3.5 inline mr-1" />Guru</>}
                       </span>
                     </td>
                     <td>
                       <span className="badge badge--neutral" style={{ fontSize: '11px' }}>
-                        📝 {user.exam_session_count || 0} Sesi
+                        <FileText className="w-3.5 h-3.5 inline mr-1" />{user.exam_session_count || 0} sesi
                       </span>
                     </td>
                     <td>

@@ -178,15 +178,6 @@ export default function AdminLayoutClient({ profile, initials, children }) {
               <span className={styles.userName}>{profile.full_name}</span>
               <span className={styles.userRole}>Administrator</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowLogoutModal(true)}
-              className={styles.logoutIconBtn}
-              title="Keluar dari akun"
-              aria-label="Keluar dari akun"
-            >
-              <LogoutIcon size={16} />
-            </button>
           </div>
           <button
             type="button"

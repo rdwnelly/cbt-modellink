@@ -41,6 +41,8 @@ import {
   Layers,
   GraduationCap,
   Sparkles,
+  KeyRound,
+  User,
 } from 'lucide-react';
 import styles from './page.module.css';
 
@@ -582,7 +584,7 @@ export default function LaporanPage() {
                       {EXAM_STATUS_LABELS[s.status]}
                     </span>
                     <span style={{ fontSize: '10px', color: 'var(--text-tertiary)', fontWeight: 600 }}>
-                      👥 {count}
+                      <Users className="w-3.5 h-3.5 inline mr-1" />{count}
                     </span>
                   </div>
                   <div className={styles.itemTime}>
@@ -618,13 +620,13 @@ export default function LaporanPage() {
                     <h2 className={styles.bannerTitle}>{sessionDetail.title}</h2>
                     <div className={styles.bannerMetaRow}>
                       <span className={`${styles.bannerTag} ${styles.bannerTagPrimary}`}>
-                        🔑 Kode: <strong style={{ fontFamily: 'var(--font-mono)' }}>{sessionDetail.exam_code}</strong>
+                        <KeyRound className="w-3.5 h-3.5 inline mr-1" />Kode <strong style={{ fontFamily: 'var(--font-mono)' }}>{sessionDetail.exam_code}</strong>
                       </span>
                       <span className={`${styles.bannerTag} ${styles.bannerTagAccent}`}>
-                        👨‍🏫 {sessionDetail.teacher?.full_name || 'Admin'}
+                        <User className="w-3.5 h-3.5 inline mr-1" />{sessionDetail.teacher?.full_name || 'Admin'}
                       </span>
                       <span className={styles.bannerTag}>
-                        ⏱️ {sessionDetail.duration_minutes} Menit
+                        <Clock className="w-3.5 h-3.5 inline mr-1" />{sessionDetail.duration_minutes} menit
                       </span>
                       <span className={`badge badge--${sessionDetail.status}`}>
                         <span className="badge__dot"></span>
@@ -1168,7 +1170,7 @@ export default function LaporanPage() {
                   fontSize: 'var(--text-xs)',
                   color: 'var(--accent-800)',
                 }}>
-                  ⏱️ <strong>Kompensasi Waktu Ekstra:</strong> +{selectedStudent.device_info.extra_time_minutes} Menit telah diberikan pengawas (Alasan: {selectedStudent.device_info.extra_time_reason || '-'}).
+                  <Clock className="w-3.5 h-3.5 inline mr-1" /><strong>Kompensasi Waktu Ekstra:</strong> +{selectedStudent.device_info.extra_time_minutes} Menit telah diberikan pengawas (Alasan: {selectedStudent.device_info.extra_time_reason || '-'}).
                 </div>
               )}
 

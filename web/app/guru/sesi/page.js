@@ -42,6 +42,9 @@ import {
   Info,
   CheckSquare,
   Printer,
+  User,
+  Lock,
+  ClipboardX,
 } from 'lucide-react';
 import styles from './page.module.css';
 
@@ -967,10 +970,12 @@ Selamat mengerjakan & junjung tinggi kejujuran! 🚀`;
                       </h3>
                       <div className={styles.metaTagsRow}>
                         <span className={`${styles.tagPill} ${styles.tagTeacher}`} title="Guru pembuat sesi">
-                          👨‍🏫 {session.teacher?.full_name || 'Admin'}
+                          <User className="w-3.5 h-3.5 shrink-0" />
+                          {session.teacher?.full_name || 'Admin'}
                         </span>
                         <span className={`${styles.tagPill} ${styles.tagClasses}`} title="Target Rombel">
-                          🎓 {targetClasses}
+                          <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                          {targetClasses}
                         </span>
                       </div>
                     </div>
@@ -1055,13 +1060,16 @@ Selamat mengerjakan & junjung tinggi kejujuran! 🚀`;
                   {/* Micro Security Policy Tags */}
                   <div className={styles.securityRow}>
                     <span className={styles.secPill} title="Batas pelanggaran">
-                      🛡️ Maks. {secPolicy.max_violations ?? 5}x
+                      <Shield className="w-3.5 h-3.5 shrink-0" />
+                      Maks. {secPolicy.max_violations ?? 5}x pelanggaran
                     </span>
                     <span className={styles.secPill} title="Kunci otomatis">
-                      🔒 Kunci Otomatis: {secPolicy.auto_lock_on_limit !== false ? 'Aktif' : 'Nonaktif'}
+                      <Lock className="w-3.5 h-3.5 shrink-0" />
+                      Kunci otomatis {secPolicy.auto_lock_on_limit !== false ? 'aktif' : 'nonaktif'}
                     </span>
                     <span className={styles.secPill} title="Salin tempel">
-                      📋 Copy-Paste: {secPolicy.allow_copy_paste ? 'Diizinkan' : 'Dilarang'}
+                      <ClipboardX className="w-3.5 h-3.5 shrink-0" />
+                      Salin-tempel {secPolicy.allow_copy_paste ? 'diizinkan' : 'dilarang'}
                     </span>
                   </div>
                 </div>
@@ -1091,15 +1099,15 @@ Selamat mengerjakan & junjung tinggi kejujuran! 🚀`;
                           <span>Pantau Live</span>
                         </Link>
                         <button
-                          className="btn btn--warning btn--sm inline-flex items-center gap-1"
+                          className="btn btn--ghost btn--sm"
                           onClick={() => handleStatusChange(session.id, 'paused')}
                           title="Jeda ujian sementara"
                         >
-                          <Pause className="w-3.5 h-3.5" />
+                          <Pause className="w-3.5 h-3.5 text-amber-600" />
                           <span>Jeda</span>
                         </button>
                         <button
-                          className="btn btn--danger btn--sm inline-flex items-center gap-1"
+                          className="btn btn--danger-soft btn--sm"
                           onClick={() => handleStatusChange(session.id, 'ended')}
                           title="Akhiri ujian"
                         >
@@ -1120,7 +1128,7 @@ Selamat mengerjakan & junjung tinggi kejujuran! 🚀`;
                           <span>Lanjutkan</span>
                         </button>
                         <button
-                          className="btn btn--danger btn--sm inline-flex items-center gap-1"
+                          className="btn btn--danger-soft btn--sm"
                           onClick={() => handleStatusChange(session.id, 'ended')}
                         >
                           <Square className="w-3.5 h-3.5" />
@@ -1653,7 +1661,8 @@ Selamat mengerjakan & junjung tinggi kejujuran! 🚀`;
                       </span>
                       {(st.violation_count > 0) && (
                         <span style={{ fontSize: '11px', color: 'var(--danger-600)', fontWeight: 700 }}>
-                          ⚠️ {st.violation_count}x Pelanggaran
+                          <AlertTriangle className="w-3 h-3 inline mr-1" />
+                          {st.violation_count}x pelanggaran
                         </span>
                       )}
                     </div>

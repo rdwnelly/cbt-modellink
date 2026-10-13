@@ -274,7 +274,7 @@ export default function PengaturanPage() {
           <button
             type="button"
             onClick={handleExportConfig}
-            className="btn btn--ghost btn--sm"
+            className="btn btn--ghost"
             title="Simpan konfigurasi ke format file JSON"
           >
             <Download className="w-4 h-4" />
@@ -285,7 +285,7 @@ export default function PengaturanPage() {
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className={`btn btn--primary btn--sm ${styles.saveBtnMobile}`}
+            className={`btn btn--primary ${styles.saveBtnMobile}`}
           >
             {saving ? (
               <>
