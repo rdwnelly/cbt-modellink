@@ -42,15 +42,29 @@ export default function LoginScreen({ onExamJoined }) {
     const url = await api.getBaseUrl();
     setServerUrl(url);
     setCustomUrl(url);
-    try {
-      const cls = await api.getClasses();
-      if (cls && Array.isArray(cls)) {
-        setClassesList(cls);
-      }
-    } catch (e) {
-      console.warn('Could not load classes in mobile:', e);
-    }
   };
+
+  // Daftar kelas hanya tersedia untuk ujian aktif, jadi dimuat setelah kode ujian diketik (debounce 500 ms)
+  useEffect(() => {
+    const code = examCode.trim();
+    if (code.length < 4) {
+      setClassesList([]);
+      return undefined;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const cls = await api.getClasses(code);
+      if (!cancelled) {
+        setClassesList(Array.isArray(cls) ? cls : []);
+      }
+    }, 500);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [examCode, serverUrl]);
 
   const handleSaveServerUrl = async () => {
     if (!customUrl.trim()) return;
