@@ -366,7 +366,7 @@ export default function PengaturanPage() {
       {/* Tab 1: Identitas Sekolah */}
       {activeTab === 'school' && (
         <div className={styles.twoColLayout}>
-          <div className="card">
+          <div className="card card--bento tone-primary">
             <div className="card__header">
               <div className={styles.cardTitleRow}>
                 <div className={styles.cardIconWrap}>
@@ -589,7 +589,7 @@ export default function PengaturanPage() {
 
       {/* Tab 2: Kebijakan Keamanan Ujian */}
       {activeTab === 'security' && (
-        <div className="card" style={{ maxWidth: 860 }}>
+        <div className="card card--bento tone-accent" style={{ maxWidth: 860 }}>
           <div className="card__header">
             <div className={styles.cardTitleRow}>
               <div className={`${styles.cardIconWrap}`} style={{ background: 'var(--danger-50)', color: 'var(--danger-600)' }}>
@@ -793,7 +793,7 @@ export default function PengaturanPage() {
 
       {/* Tab 3: Integrasi Google Form Otomatis */}
       {activeTab === 'integrasi' && (
-        <div className="card" style={{ maxWidth: 980 }}>
+        <div className="card card--bento tone-violet" style={{ maxWidth: 980 }}>
           <div className="card__header">
             <div className={styles.cardTitleRow}>
               <div className={styles.cardIconWrap}>
@@ -820,7 +820,7 @@ export default function PengaturanPage() {
 
       {/* Tab 4: Sistem & Koneksi Kiosk */}
       {activeTab === 'system' && (
-        <div className="card" style={{ maxWidth: 860 }}>
+        <div className="card card--bento tone-warning" style={{ maxWidth: 860 }}>
           <div className="card__header">
             <div className={styles.cardTitleRow}>
               <div className={styles.cardIconWrap}>
@@ -959,49 +959,46 @@ export default function PengaturanPage() {
       {/* Tab 4: Ringkasan Database & Agregat */}
       {activeTab === 'stats' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)', maxWidth: 1000 }}>
-          <div className={styles.statsRow}>
-            <div className={styles.statItem}>
-              <div className={styles.statItemIcon} style={{ background: 'var(--primary-50)', color: 'var(--primary-600)' }}>
-                <Layers className="w-6 h-6" />
-              </div>
-              <div className={styles.statItemInfo}>
-                <span className={styles.statItemNum}>{stats.classes}</span>
-                <span className={styles.statItemTitle}>Total Kelas</span>
-              </div>
+          {/* Ringkasan isi database — bento asimetris */}
+          <div className="bento">
+            <div className="bento-tile bento-tile--primary bento-col-5 bento-full-sm">
+              <span className="bento-tile__head">
+                <span className="bento-tile__icon"><Layers /></span>
+                <span className="bento-tile__label">Total Kelas</span>
+              </span>
+              <span className="bento-tile__value">{stats.classes}</span>
+              <span className="bento-tile__hint">Rombongan belajar terdaftar</span>
             </div>
 
-            <div className={styles.statItem}>
-              <div className={styles.statItemIcon} style={{ background: 'var(--accent-50)', color: 'var(--accent-600)' }}>
-                <GraduationCap className="w-6 h-6" />
-              </div>
-              <div className={styles.statItemInfo}>
-                <span className={styles.statItemNum}>{stats.students}</span>
-                <span className={styles.statItemTitle}>Siswa Terdaftar</span>
-              </div>
+            <div className="bento-tile bento-tile--accent bento-col-7">
+              <span className="bento-tile__head">
+                <span className="bento-tile__icon"><GraduationCap /></span>
+                <span className="bento-tile__label">Siswa Terdaftar</span>
+              </span>
+              <span className="bento-tile__value">{stats.students}</span>
+              <span className="bento-tile__hint">Data master peserta ujian</span>
             </div>
 
-            <div className={styles.statItem}>
-              <div className={styles.statItemIcon} style={{ background: 'var(--success-50)', color: 'var(--success-600)' }}>
-                <Users className="w-6 h-6" />
-              </div>
-              <div className={styles.statItemInfo}>
-                <span className={styles.statItemNum}>{stats.teachers}</span>
-                <span className={styles.statItemTitle}>Guru Pengawas</span>
-              </div>
+            <div className="bento-tile bento-tile--success bento-col-6">
+              <span className="bento-tile__head">
+                <span className="bento-tile__icon"><Users /></span>
+                <span className="bento-tile__label">Guru Pengawas</span>
+              </span>
+              <span className="bento-tile__value">{stats.teachers}</span>
+              <span className="bento-tile__hint">Akun berperan guru</span>
             </div>
 
-            <div className={styles.statItem}>
-              <div className={styles.statItemIcon} style={{ background: 'var(--warning-50)', color: 'var(--warning-600)' }}>
-                <Calendar className="w-6 h-6" />
-              </div>
-              <div className={styles.statItemInfo}>
-                <span className={styles.statItemNum}>{stats.sessions}</span>
-                <span className={styles.statItemTitle}>Sesi Ujian</span>
-              </div>
+            <div className="bento-tile bento-tile--warning bento-col-6">
+              <span className="bento-tile__head">
+                <span className="bento-tile__icon"><Calendar /></span>
+                <span className="bento-tile__label">Sesi Ujian</span>
+              </span>
+              <span className="bento-tile__value">{stats.sessions}</span>
+              <span className="bento-tile__hint">Seluruh sesi yang dibuat</span>
             </div>
           </div>
 
-          <div className="card">
+          <div className="card card--bento tone-neutral">
             <div className="card__header">
               <div className={styles.cardTitleRow}>
                 <div className={styles.cardIconWrap}>

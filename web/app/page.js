@@ -119,65 +119,59 @@ export default function Home() {
               Semua yang Anda butuhkan untuk menyelenggarakan ujian online yang aman dan efisien
             </p>
           </div>
-          <div className={styles.featureGrid}>
-            <div className={styles.featureCard}>
-              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Shield className="w-6 h-6 text-white" />
-              </div>
-              <h3 className={styles.featureTitle}>Kiosk Mode Android</h3>
-              <p className={styles.featureDesc}>
-                Kunci layar HP siswa otomatis. Tidak bisa pindah aplikasi,
-                split screen, atau keluar dari layar ujian tanpa izin guru.
+          <div className="bento">
+            <div className="bento-tile bento-tile--primary bento-col-6 bento-row-2 bento-full-sm">
+              <span className="bento-tile__head">
+                <span className="bento-tile__icon"><Shield /></span>
+                <span className="bento-tile__title">Kiosk Mode Android</span>
+              </span>
+              <p className="bento-tile__text">
+                Kunci layar HP siswa otomatis. Tidak bisa pindah aplikasi, split screen, atau keluar dari layar ujian tanpa izin guru.
               </p>
             </div>
-            <div className={styles.featureCard}>
-              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #8b5cf6, #6d28d9)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Eye className="w-6 h-6 text-white" />
-              </div>
-              <h3 className={styles.featureTitle}>Deteksi Kecurangan</h3>
-              <p className={styles.featureDesc}>
-                Sistem otomatis mendeteksi pindah tab, keluar layar penuh,
-                salin-tempel, dan upaya curang lainnya secara real-time.
+            <div className="bento-tile bento-tile--violet bento-col-6">
+              <span className="bento-tile__head">
+                <span className="bento-tile__icon"><Eye /></span>
+                <span className="bento-tile__title">Deteksi Kecurangan</span>
+              </span>
+              <p className="bento-tile__text">
+                Sistem otomatis mendeteksi pindah tab, keluar layar penuh, salin-tempel, dan upaya curang lainnya secara real-time.
               </p>
             </div>
-            <div className={styles.featureCard}>
-              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #14b8a6, #0d9488)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <BarChart3 className="w-6 h-6 text-white" />
-              </div>
-              <h3 className={styles.featureTitle}>Live Dashboard</h3>
-              <p className={styles.featureDesc}>
-                Pantau status dan pelanggaran setiap siswa secara real-time.
-                Terima peringatan instan dan ambil tindakan langsung.
+            <div className="bento-tile bento-tile--accent bento-col-3">
+              <span className="bento-tile__head">
+                <span className="bento-tile__icon"><BarChart3 /></span>
+                <span className="bento-tile__title">Live Dashboard</span>
+              </span>
+              <p className="bento-tile__text">
+                Pantau status dan pelanggaran setiap siswa secara real-time, lalu ambil tindakan langsung.
               </p>
             </div>
-            <div className={styles.featureCard}>
-              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #f59e0b, #d97706)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <RotateCcw className="w-6 h-6 text-white" />
-              </div>
-              <h3 className={styles.featureTitle}>Reset Jarak Jauh</h3>
-              <p className={styles.featureDesc}>
-                Reset sesi siswa bermasalah dengan satu klik dari dashboard
-                tanpa harus mendatangi meja siswa.
+            <div className="bento-tile bento-tile--warning bento-col-3">
+              <span className="bento-tile__head">
+                <span className="bento-tile__icon"><RotateCcw /></span>
+                <span className="bento-tile__title">Reset Jarak Jauh</span>
+              </span>
+              <p className="bento-tile__text">
+                Reset sesi siswa bermasalah dengan satu klik, tanpa mendatangi meja siswa.
               </p>
             </div>
-            <div className={styles.featureCard}>
-              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #ec4899, #be185d)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <FileText className="w-6 h-6 text-white" />
-              </div>
-              <h3 className={styles.featureTitle}>Google Form Wrapper</h3>
-              <p className={styles.featureDesc}>
-                Gunakan soal Google Form yang sudah ada. Tidak perlu menyusun ulang.
-                Cukup tempel tautan dan siswa langsung bisa ujian.
+            <div className="bento-tile bento-tile--danger bento-col-7">
+              <span className="bento-tile__head">
+                <span className="bento-tile__icon"><FileText /></span>
+                <span className="bento-tile__title">Google Form Wrapper</span>
+              </span>
+              <p className="bento-tile__text">
+                Gunakan soal Google Form yang sudah ada. Tidak perlu menyusun ulang — cukup tempel tautan dan siswa langsung bisa ujian.
               </p>
             </div>
-            <div className={styles.featureCard}>
-              <div className={styles.featureIcon} style={{ background: 'linear-gradient(135deg, #06b6d4, #0284c7)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <KeyRound className="w-6 h-6 text-white" />
-              </div>
-              <h3 className={styles.featureTitle}>Sistem Token</h3>
-              <p className={styles.featureDesc}>
-                Berikan token khusus untuk membuka kunci, memberi izin keluar,
-                atau mengizinkan salin-tempel kepada siswa tertentu.
+            <div className="bento-tile bento-tile--primary bento-col-5">
+              <span className="bento-tile__head">
+                <span className="bento-tile__icon"><KeyRound /></span>
+                <span className="bento-tile__title">Sistem Token</span>
+              </span>
+              <p className="bento-tile__text">
+                Berikan token khusus untuk membuka kunci, memberi izin keluar, atau mengizinkan salin-tempel kepada siswa tertentu.
               </p>
             </div>
           </div>

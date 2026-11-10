@@ -432,7 +432,7 @@ function KartuUjianContent() {
 
           {/* TAB 1: KOP & IDENTITAS LEMBAGA */}
           {activeConfigTab === 'kop' && (
-            <div className={styles.configCard}>
+            <div className={styles.configCard} data-tone="primary">
               <div className={styles.cardSectionHeader}>
                 <span className={styles.cardSectionTitle}>
                   <Building className="w-4 h-4 text-primary-600" />
@@ -516,7 +516,7 @@ function KartuUjianContent() {
 
           {/* TAB 2: FORMAT PENOMORAN & RUANG */}
           {activeConfigTab === 'format' && (
-            <div className={styles.configCard}>
+            <div className={styles.configCard} data-tone="violet">
               <div className={styles.cardSectionHeader}>
                 <span className={styles.cardSectionTitle}>
                   <Sliders className="w-4 h-4 text-primary-600" />
@@ -645,7 +645,7 @@ function KartuUjianContent() {
 
           {/* TAB 3: TANDA TANGAN & PENGESAHAN */}
           {activeConfigTab === 'signature' && (
-            <div className={styles.configCard}>
+            <div className={styles.configCard} data-tone="accent">
               <div className={styles.cardSectionHeader}>
                 <span className={styles.cardSectionTitle}>
                   <User className="w-4 h-4 text-primary-600" />

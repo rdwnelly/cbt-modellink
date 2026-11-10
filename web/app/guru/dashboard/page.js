@@ -715,26 +715,34 @@ export default function DashboardPage() {
       </header>
 
       {/* Stats Cards — klik untuk memfilter daftar peserta */}
-      <div className={styles.statsGrid}>
+      {/* Ringkasan peserta — bento asimetris, warna menandai status */}
+      <div className="bento">
         {[
-          { key: 'all', value: stats.total, label: 'Total Peserta', tone: '' },
-          { key: 'active', value: stats.active, label: 'Sedang Ujian', tone: styles.statActive },
-          { key: 'locked', value: stats.locked, label: 'Terkunci', tone: styles.statLocked },
-          { key: 'completed', value: stats.completed, label: 'Selesai', tone: styles.statCompleted },
-          { key: 'at_risk', value: stats.totalViolations, label: 'Pelanggaran', tone: styles.statViolations },
-        ].map((item) => (
+          { key: 'all', value: stats.total, label: 'Total Peserta', hint: 'Seluruh siswa bergabung',
+            tone: 'bento-tile--primary', span: 'bento-col-4 bento-full-sm', Icon: Users },
+          { key: 'active', value: stats.active, label: 'Sedang Ujian', hint: 'Mengerjakan saat ini',
+            tone: 'bento-tile--success', span: 'bento-col-4', Icon: Play },
+          { key: 'locked', value: stats.locked, label: 'Terkunci', hint: 'Butuh token guru',
+            tone: 'bento-tile--danger', span: 'bento-col-4', Icon: Lock },
+          { key: 'completed', value: stats.completed, label: 'Selesai', hint: 'Jawaban tersimpan',
+            tone: 'bento-tile--accent', span: 'bento-col-6', Icon: CheckCircle2 },
+          { key: 'at_risk', value: stats.totalViolations, label: 'Pelanggaran', hint: 'Total insiden tercatat',
+            tone: 'bento-tile--warning', span: 'bento-col-6', Icon: AlertTriangle },
+        ].map(({ key, value, label, hint, tone, span, Icon }) => (
           <button
-            key={item.key}
+            key={key}
             type="button"
-            className={`${styles.statCard} ${item.tone} ${filterStatus === item.key ? styles.statCardSelected : ''}`}
-            onClick={() => setFilterStatus(item.key)}
-            aria-pressed={filterStatus === item.key}
+            className={`bento-tile ${tone} ${span} ${filterStatus === key ? 'bento-tile--selected' : ''}`}
+            onClick={() => setFilterStatus(key)}
+            aria-pressed={filterStatus === key}
+            title={`Tampilkan ${label.toLowerCase()}`}
           >
-            <span className={styles.statLabel}>
-              <span className={styles.statDot} />
-              {item.label}
+            <span className="bento-tile__head">
+              <span className="bento-tile__icon"><Icon /></span>
+              <span className="bento-tile__label">{label}</span>
             </span>
-            <span className={styles.statValue}>{item.value}</span>
+            <span className="bento-tile__value">{value}</span>
+            <span className="bento-tile__hint">{hint}</span>
           </button>
         ))}
       </div>

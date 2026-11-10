@@ -655,55 +655,59 @@ export default function LaporanPage() {
                   </div>
                 </div>
 
-                {/* KPI Statistics Summary */}
-                <div className={styles.kpiGrid}>
-                  <div className={styles.kpiCard}>
-                    <div className={styles.kpiVal} style={{ color: 'var(--primary-600)' }}>
-                      {analytics?.totalStudents || 0}
-                    </div>
-                    <div className={styles.kpiLabel}>Total Peserta</div>
-                    <div className={styles.kpiSub}>Siswa Tergabung</div>
+                {/* Ringkasan KPI — bento asimetris, warna sesuai arti angka */}
+                <div className="bento">
+                  <div className="bento-tile bento-tile--primary bento-col-4 bento-full-sm">
+                    <span className="bento-tile__head">
+                      <span className="bento-tile__icon"><Users /></span>
+                      <span className="bento-tile__label">Total Peserta</span>
+                    </span>
+                    <span className="bento-tile__value">{analytics?.totalStudents || 0}</span>
+                    <span className="bento-tile__hint">Siswa tergabung</span>
                   </div>
 
-                  <div className={styles.kpiCard}>
-                    <div className={styles.kpiVal} style={{ color: 'var(--accent-600)' }}>
-                      {analytics?.completionRate || 0}%
-                    </div>
-                    <div className={styles.kpiLabel}>Tingkat Selesai</div>
-                    <div className={styles.kpiSub}>{analytics?.completedStudents || 0} siswa selesai</div>
+                  <div className="bento-tile bento-tile--accent bento-col-4">
+                    <span className="bento-tile__head">
+                      <span className="bento-tile__icon"><CheckCircle2 /></span>
+                      <span className="bento-tile__label">Tingkat Selesai</span>
+                    </span>
+                    <span className="bento-tile__value">{analytics?.completionRate || 0}%</span>
+                    <span className="bento-tile__hint">{analytics?.completedStudents || 0} siswa selesai</span>
                   </div>
 
-                  <div className={styles.kpiCard}>
-                    <div
-                      className={styles.kpiVal}
-                      style={{
-                        color: (analytics?.integrityScore || 100) >= 80
-                          ? 'var(--accent-600)'
-                          : (analytics?.integrityScore || 100) >= 60
-                          ? 'var(--warning-600)'
-                          : 'var(--danger-600)'
-                      }}
-                    >
-                      {analytics?.integrityScore || 100}%
-                    </div>
-                    <div className={styles.kpiLabel}>Skor Integritas</div>
-                    <div className={styles.kpiSub}>{analytics?.cleanStudents || 0} siswa bebas curang</div>
+                  <div
+                    className={`bento-tile bento-col-4 ${
+                      (analytics?.integrityScore || 100) >= 80
+                        ? 'bento-tile--success'
+                        : (analytics?.integrityScore || 100) >= 60
+                        ? 'bento-tile--warning'
+                        : 'bento-tile--danger'
+                    }`}
+                  >
+                    <span className="bento-tile__head">
+                      <span className="bento-tile__icon"><ShieldCheck /></span>
+                      <span className="bento-tile__label">Skor Integritas</span>
+                    </span>
+                    <span className="bento-tile__value">{analytics?.integrityScore || 100}%</span>
+                    <span className="bento-tile__hint">{analytics?.cleanStudents || 0} siswa bebas curang</span>
                   </div>
 
-                  <div className={styles.kpiCard}>
-                    <div className={styles.kpiVal} style={{ color: 'var(--danger-600)' }}>
-                      {analytics?.totalViolations || 0}
-                    </div>
-                    <div className={styles.kpiLabel}>Total Insiden</div>
-                    <div className={styles.kpiSub}>Pelanggaran tercatat</div>
+                  <div className="bento-tile bento-tile--danger bento-col-6">
+                    <span className="bento-tile__head">
+                      <span className="bento-tile__icon"><AlertTriangle /></span>
+                      <span className="bento-tile__label">Total Insiden</span>
+                    </span>
+                    <span className="bento-tile__value">{analytics?.totalViolations || 0}</span>
+                    <span className="bento-tile__hint">Pelanggaran tercatat</span>
                   </div>
 
-                  <div className={styles.kpiCard}>
-                    <div className={styles.kpiVal} style={{ color: 'var(--warning-600)' }}>
-                      {analytics?.lockedStudents || 0}
-                    </div>
-                    <div className={styles.kpiLabel}>Pernah Terkunci</div>
-                    <div className={styles.kpiSub}>Intervensi pengawas</div>
+                  <div className="bento-tile bento-tile--warning bento-col-6">
+                    <span className="bento-tile__head">
+                      <span className="bento-tile__icon"><ShieldAlert /></span>
+                      <span className="bento-tile__label">Pernah Terkunci</span>
+                    </span>
+                    <span className="bento-tile__value">{analytics?.lockedStudents || 0}</span>
+                    <span className="bento-tile__hint">Intervensi pengawas</span>
                   </div>
                 </div>
               </div>

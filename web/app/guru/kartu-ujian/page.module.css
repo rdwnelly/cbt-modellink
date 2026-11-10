@@ -459,3 +459,45 @@
     display: none;
   }
 }
+
+/* Panel konfigurasi bergaya Bento: pita aksen di tepi atas + latar bernuansa,
+   warnanya berbeda per tab agar guru langsung tahu sedang di bagian mana.
+   Pratinjau kartu sengaja tetap putih polos karena akan dicetak. */
+.configCard {
+  --bento-accent: var(--primary-600);
+  --bento-surface: var(--bg-primary);
+
+  position: relative;
+  overflow: hidden;
+  background: var(--bento-surface);
+}
+
+.configCard::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--bento-accent);
+}
+
+.configCard[data-tone='primary'] {
+  --bento-accent: var(--primary-600);
+  --bento-surface: var(--primary-50);
+}
+
+.configCard[data-tone='violet'] {
+  --bento-accent: #7c3aed;
+  --bento-surface: #f5f3ff;
+}
+
+.configCard[data-tone='accent'] {
+  --bento-accent: var(--accent-600);
+  --bento-surface: var(--accent-50);
+}
+
+/* Kolom isian tetap putih agar teks yang diketik tetap kontras */
+.configCard input,
+.configCard select,
+.configCard textarea {
+  background: var(--bg-primary);
+}

@@ -905,7 +905,429 @@
     background: var(--bg-secondary);
   }
 
-    /* Tabel bertumpuk di layar HP.
+    /* =============================================
+     Bento Grid — tata letak kotak modular asimetris
+     =============================================
+     Pemakaian:
+       <div class="bento">
+         <div class="bento-tile bento-tile--success bento-col-6 bento-row-2"> ... </div>
+       </div>
+
+     Warna tile dipilih berdasarkan ARTI datanya, bukan hiasan, sehingga guru
+     bisa menangkap status hanya dari warna: hijau = berjalan, merah = terkunci,
+     amber = perlu perhatian, biru = selesai/informasi. */
+  .bento {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--space-4);
+    align-items: stretch;
+  }
+
+  /* Lebar baku satu tile = 3 dari 12 kolom */
+  .bento > * {
+    grid-column: span 3;
+    min-width: 0;
+  }
+
+  .bento-col-2 { grid-column: span 2; }
+  .bento-col-3 { grid-column: span 3; }
+  .bento-col-4 { grid-column: span 4; }
+  .bento-col-5 { grid-column: span 5; }
+  .bento-col-6 { grid-column: span 6; }
+  .bento-col-7 { grid-column: span 7; }
+  .bento-col-8 { grid-column: span 8; }
+  .bento-col-9 { grid-column: span 9; }
+  .bento-col-12 { grid-column: span 12; }
+
+  .bento-row-2 { grid-row: span 2; }
+
+  /* Tile */
+  .bento-tile {
+    --bento-surface: var(--bg-primary);
+    --bento-border: var(--border-color);
+    --bento-accent: var(--neutral-400);
+    --bento-ink: var(--text-primary);
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border-radius: var(--radius-xl);
+    background: var(--bento-surface);
+    border: 1px solid var(--bento-border);
+    box-shadow: var(--shadow-xs);
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  /* Pita aksen tipis di tepi atas — penanda warna yang tetap terlihat
+     walau pengguna kesulitan membedakan rona warna */
+  .bento-tile::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: var(--bento-accent);
+  }
+
+  .bento-tile--plain::before {
+    display: none;
+  }
+
+  a.bento-tile,
+  button.bento-tile {
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  }
+
+  a.bento-tile:hover,
+  button.bento-tile:hover {
+    border-color: var(--bento-accent);
+  }
+
+  a.bento-tile:focus-visible,
+  button.bento-tile:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  .bento-tile[aria-pressed='true'],
+  .bento-tile--selected {
+    border-color: var(--bento-accent);
+    box-shadow: 0 0 0 1px var(--bento-accent);
+  }
+
+  /* ---- Rona bermakna ---- */
+  .bento-tile--primary,
+  .tone-primary {
+    --bento-surface: var(--primary-50);
+    --bento-border: var(--primary-100);
+    --bento-accent: var(--primary-600);
+  }
+
+  .bento-tile--success,
+  .tone-success {
+    --bento-surface: var(--success-50);
+    --bento-border: var(--success-200);
+    --bento-accent: var(--success-600);
+  }
+
+  .bento-tile--danger,
+  .tone-danger {
+    --bento-surface: var(--danger-50);
+    --bento-border: var(--danger-200);
+    --bento-accent: var(--danger-600);
+  }
+
+  .bento-tile--warning,
+  .tone-warning {
+    --bento-surface: var(--warning-50);
+    --bento-border: var(--warning-200);
+    --bento-accent: var(--warning-600);
+  }
+
+  .bento-tile--accent,
+  .tone-accent {
+    --bento-surface: var(--accent-50);
+    --bento-border: var(--accent-200);
+    --bento-accent: var(--accent-600);
+  }
+
+  .bento-tile--violet,
+  .tone-violet {
+    --bento-surface: #f5f3ff;
+    --bento-border: #ddd6fe;
+    --bento-accent: #7c3aed;
+  }
+
+  .bento-tile--neutral,
+  .tone-neutral {
+    --bento-surface: var(--bg-secondary);
+    --bento-border: var(--border-color);
+    --bento-accent: var(--neutral-500);
+  }
+
+  /* Kartu biasa yang ikut gaya Bento: pita aksen + latar bernuansa.
+     Pakai bersama kelas rona, contoh: class="card card--bento tone-primary" */
+  .card--bento {
+    /* Nilai cadangan di dalam var(), BUKAN deklarasi ulang: aturan ini berada
+       setelah kelas rona, jadi mendeklarasikan ulang di sini akan menimpanya. */
+    position: relative;
+    overflow: hidden;
+    background: var(--bento-surface, var(--bg-primary));
+    border-color: var(--bento-border, var(--border-color));
+    border-radius: var(--radius-xl);
+  }
+
+  .card--bento::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: var(--bento-accent, var(--neutral-400));
+    z-index: 1;
+  }
+
+  /* Kolom isian tetap putih agar teks yang diketik tetap kontras di atas latar bernuansa */
+  .card--bento .form-input,
+  .card--bento .form-select,
+  .card--bento textarea {
+    background: var(--bg-primary);
+  }
+
+  /* ---- Bagian isi tile ---- */
+  .bento-tile__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .bento-tile__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border-radius: var(--radius-md);
+    background: var(--bento-accent);
+    color: #fff;
+  }
+
+  .bento-tile__icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .bento-tile__label {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--text-secondary);
+    line-height: 1.35;
+    min-width: 0;
+  }
+
+  .bento-tile__value {
+    font-size: var(--text-3xl);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--bento-ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bento-tile__hint {
+    font-size: var(--text-xs);
+    color: var(--text-tertiary);
+  }
+
+  /* Tile bergaya fitur (judul + penjelasan), dipakai halaman depan */
+  .bento-tile__title {
+    font-size: var(--text-base);
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--text-primary);
+  }
+
+  .bento-tile__text {
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin: 0;
+  }
+
+  .bento-tile__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    flex: 1;
+  }
+
+  /* ---- Responsif ---- */
+  @media (max-width: 1024px) {
+    .bento {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+  }
+
+  @media (max-width: 640px) {
+    /* Di HP, bento jadi dua kolom: tetap modular tetapi tidak ada tile
+       yang terlalu sempit untuk dibaca. */
+    .bento {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+
+    .bento > * {
+      grid-column: span 1;
+      grid-row: auto;
+    }
+
+    .bento-full-sm {
+      grid-column: span 2;
+    }
+
+    .bento-tile {
+      padding: var(--space-3);
+      border-radius: var(--radius-lg);
+    }
+
+    .bento-tile__value {
+      font-size: var(--text-2xl);
+    }
+  }
+
+  /* =============================================
+     Tabel bergaya Bento
+     =============================================
+     Tambahkan `table--bento` pada <table> dan `data-label` pada tiap <td>.
+     Setiap baris berubah menjadi satu tile dalam grid, di semua ukuran layar.
+     Rona tile diatur lewat atribut `data-tone` pada <tr>.
+
+     Pendekatan CSS murni: struktur <table> dan seluruh tombol di dalam sel
+     tetap utuh, jadi tidak ada logika yang perlu diubah. */
+  /* Tabel & tbody tetap selebar wadahnya; hanya baris/sel yang menyusut isi */
+  .table--bento,
+  .table--bento tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .table--bento tr,
+  .table--bento td {
+    display: block;
+    width: auto;
+  }
+
+  .table--bento thead {
+    display: none;
+  }
+
+  .table--bento tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: var(--space-3);
+  }
+
+  .table--bento tr {
+    --bento-surface: var(--bg-primary);
+    --bento-border: var(--border-color);
+    --bento-accent: var(--neutral-400);
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-4) var(--space-4) var(--space-2);
+    border: 1px solid var(--bento-border);
+    border-radius: var(--radius-xl);
+    background: var(--bento-surface);
+    box-shadow: var(--shadow-xs);
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  .table--bento tr::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: var(--bento-accent);
+  }
+
+  .table--bento tr:hover td {
+    background: transparent;
+  }
+
+  .table--bento td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-subtle);
+    text-align: left !important;
+    font-size: var(--text-sm);
+  }
+
+  .table--bento td:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .table--bento td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--text-tertiary);
+  }
+
+  /* Sel tanpa label (mis. avatar atau kotak centang) tampil tanpa label */
+  .table--bento td:not([data-label]) {
+    justify-content: flex-start;
+    border-bottom: none;
+    padding-top: 0;
+  }
+
+  .table--bento td:not([data-label])::before {
+    content: none;
+  }
+
+  /* Rona per baris, selaras dengan rona tile bento */
+  .table--bento tr[data-tone='primary'] {
+    --bento-surface: var(--primary-50);
+    --bento-border: var(--primary-100);
+    --bento-accent: var(--primary-600);
+  }
+
+  .table--bento tr[data-tone='accent'] {
+    --bento-surface: var(--accent-50);
+    --bento-border: var(--accent-200);
+    --bento-accent: var(--accent-600);
+  }
+
+  .table--bento tr[data-tone='violet'] {
+    --bento-surface: #f5f3ff;
+    --bento-border: #ddd6fe;
+    --bento-accent: #7c3aed;
+  }
+
+  .table--bento tr[data-tone='warning'] {
+    --bento-surface: var(--warning-50);
+    --bento-border: var(--warning-200);
+    --bento-accent: var(--warning-600);
+  }
+
+  .table--bento tr[data-tone='muted'] {
+    --bento-surface: var(--bg-secondary);
+    --bento-border: var(--border-color);
+    --bento-accent: var(--neutral-400);
+    opacity: 0.85;
+  }
+
+  /* Baris keadaan kosong tetap melebar penuh */
+  .table--bento tr:has(td[colspan]) {
+    grid-column: 1 / -1;
+    align-items: center;
+  }
+
+  .table-wrapper:has(.table--bento) {
+    border: none;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  @media (max-width: 640px) {
+    .table--bento tbody {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* Tabel bertumpuk di layar HP.
      Tambahkan kelas `table--stack` pada <table> dan `data-label` pada tiap <td>:
      baris berubah menjadi kartu dengan label di kiri dan nilai di kanan,
      sehingga tidak perlu digeser mendatar. */

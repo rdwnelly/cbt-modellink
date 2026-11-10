@@ -385,45 +385,42 @@ export default function PenggunaPage() {
       </header>
 
       {/* KPI Stat Cards */}
-      <div className={styles.statGrid}>
-        <div className={styles.statCard}>
-          <div className={styles.statIconBox} style={{ background: 'var(--primary-50)', color: 'var(--primary-600)' }}>
-            <Users className="w-5 h-5" />
-          </div>
-          <div className={styles.statContent}>
-            <span className={styles.statValue}>{stats.total}</span>
-            <span className={styles.statLabel}>Total Akun Pengguna</span>
-          </div>
+      {/* Ringkasan akun — bento asimetris */}
+      <div className="bento">
+        <div className="bento-tile bento-tile--primary bento-col-6 bento-full-sm">
+          <span className="bento-tile__head">
+            <span className="bento-tile__icon"><Users /></span>
+            <span className="bento-tile__label">Total Akun Pengguna</span>
+          </span>
+          <span className="bento-tile__value">{stats.total}</span>
+          <span className="bento-tile__hint">Guru dan administrator sekolah</span>
         </div>
 
-        <div className={styles.statCard}>
-          <div className={styles.statIconBox} style={{ background: 'var(--accent-50)', color: 'var(--accent-600)' }}>
-            <GraduationCap className="w-5 h-5" />
-          </div>
-          <div className={styles.statContent}>
-            <span className={styles.statValue}>{stats.guru}</span>
-            <span className={styles.statLabel}>Guru Terdaftar</span>
-          </div>
+        <div className="bento-tile bento-tile--accent bento-col-6">
+          <span className="bento-tile__head">
+            <span className="bento-tile__icon"><GraduationCap /></span>
+            <span className="bento-tile__label">Guru Terdaftar</span>
+          </span>
+          <span className="bento-tile__value">{stats.guru}</span>
+          <span className="bento-tile__hint">Dapat membuat & mengawasi ujian</span>
         </div>
 
-        <div className={styles.statCard}>
-          <div className={styles.statIconBox} style={{ background: '#f5f3ff', color: '#7c3aed' }}>
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-          <div className={styles.statContent}>
-            <span className={styles.statValue}>{stats.admin}</span>
-            <span className={styles.statLabel}>Administrator</span>
-          </div>
+        <div className="bento-tile bento-tile--violet bento-col-6">
+          <span className="bento-tile__head">
+            <span className="bento-tile__icon"><ShieldCheck /></span>
+            <span className="bento-tile__label">Administrator</span>
+          </span>
+          <span className="bento-tile__value">{stats.admin}</span>
+          <span className="bento-tile__hint">Akses penuh pengaturan sekolah</span>
         </div>
 
-        <div className={styles.statCard}>
-          <div className={styles.statIconBox} style={{ background: 'var(--warning-50)', color: 'var(--warning-600)' }}>
-            <UserCheck className="w-5 h-5" />
-          </div>
-          <div className={styles.statContent}>
-            <span className={styles.statValue}>{stats.active}</span>
-            <span className={styles.statLabel}>Akun Aktif</span>
-          </div>
+        <div className="bento-tile bento-tile--success bento-col-6">
+          <span className="bento-tile__head">
+            <span className="bento-tile__icon"><UserCheck /></span>
+            <span className="bento-tile__label">Akun Aktif</span>
+          </span>
+          <span className="bento-tile__value">{stats.active}</span>
+          <span className="bento-tile__hint">Bisa login ke dasbor</span>
         </div>
       </div>
 
@@ -505,7 +502,7 @@ export default function PenggunaPage() {
       {/* Users Table */}
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-wrapper">
-          <table className="table table--stack">
+          <table className="table table--bento">
             <thead>
               <tr>
                 <th style={{ width: '48px' }}>Pengguna</th>
@@ -521,7 +518,10 @@ export default function PenggunaPage() {
               {filteredUsers.map(user => {
                 const isSuper = user.is_superadmin;
                 return (
-                  <tr key={user.id}>
+                  <tr
+                    key={user.id}
+                    data-tone={!user.is_active ? 'muted' : user.role === 'admin' ? 'violet' : 'accent'}
+                  >
                     <td>
                       <div
                         className={styles.userAvatar}

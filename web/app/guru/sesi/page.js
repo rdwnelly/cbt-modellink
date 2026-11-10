@@ -778,48 +778,45 @@ Selamat mengerjakan & junjung tinggi kejujuran! 🚀`;
       </header>
 
       {/* KPI Stats Cards */}
-      <div className={styles.statGrid}>
-        <div className={styles.statCard}>
-          <div className={styles.statIconBox} style={{ background: 'var(--primary-50)', color: 'var(--primary-600)' }}>
-            <FileText className="w-5 h-5" />
-          </div>
-          <div className={styles.statContent}>
-            <span className={styles.statValue}>{stats.total}</span>
-            <span className={styles.statLabel}>Total Sesi Ujian</span>
-          </div>
+      {/* Ringkasan sesi — bento asimetris */}
+      <div className="bento">
+        <div className="bento-tile bento-tile--primary bento-col-5 bento-full-sm">
+          <span className="bento-tile__head">
+            <span className="bento-tile__icon"><FileText /></span>
+            <span className="bento-tile__label">Total Sesi Ujian</span>
+          </span>
+          <span className="bento-tile__value">{stats.total}</span>
+          <span className="bento-tile__hint">Seluruh sesi yang pernah dibuat</span>
         </div>
 
-        <div className={styles.statCard}>
-          <div className={styles.statIconBox} style={{ background: 'var(--accent-50)', color: 'var(--accent-600)' }}>
-            <Play className="w-5 h-5 fill-current" />
-          </div>
-          <div className={styles.statContent}>
-            <span className={styles.statValue}>
-              {stats.active}
-              {stats.active > 0 && <span className={styles.pulseDot} title="Sedang berlangsung" />}
-            </span>
-            <span className={styles.statLabel}>Sedang Berlangsung</span>
-          </div>
+        <div className="bento-tile bento-tile--success bento-col-7">
+          <span className="bento-tile__head">
+            <span className="bento-tile__icon"><Play /></span>
+            <span className="bento-tile__label">Sedang Berlangsung</span>
+          </span>
+          <span className="bento-tile__value">
+            {stats.active}
+            {stats.active > 0 && <span className={styles.pulseDot} title="Sedang berlangsung" />}
+          </span>
+          <span className="bento-tile__hint">Siswa dapat masuk sekarang</span>
         </div>
 
-        <div className={styles.statCard}>
-          <div className={styles.statIconBox} style={{ background: 'var(--warning-50)', color: 'var(--warning-600)' }}>
-            <Clock className="w-5 h-5" />
-          </div>
-          <div className={styles.statContent}>
-            <span className={styles.statValue}>{stats.draft}</span>
-            <span className={styles.statLabel}>Sesi Siap Dimulai (Draft)</span>
-          </div>
+        <div className="bento-tile bento-tile--warning bento-col-6">
+          <span className="bento-tile__head">
+            <span className="bento-tile__icon"><Clock /></span>
+            <span className="bento-tile__label">Siap Dimulai (Draf)</span>
+          </span>
+          <span className="bento-tile__value">{stats.draft}</span>
+          <span className="bento-tile__hint">Menunggu dijalankan guru</span>
         </div>
 
-        <div className={styles.statCard}>
-          <div className={styles.statIconBox} style={{ background: '#f5f3ff', color: '#7c3aed' }}>
-            <Users className="w-5 h-5" />
-          </div>
-          <div className={styles.statContent}>
-            <span className={styles.statValue}>{stats.totalStudents}</span>
-            <span className={styles.statLabel}>Total Siswa Tergabung</span>
-          </div>
+        <div className="bento-tile bento-tile--violet bento-col-6">
+          <span className="bento-tile__head">
+            <span className="bento-tile__icon"><Users /></span>
+            <span className="bento-tile__label">Total Siswa Tergabung</span>
+          </span>
+          <span className="bento-tile__value">{stats.totalStudents}</span>
+          <span className="bento-tile__hint">Akumulasi seluruh sesi</span>
         </div>
       </div>
 

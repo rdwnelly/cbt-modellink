@@ -624,47 +624,44 @@ export default function KelasPage() {
       </header>
 
       {/* KPI Metric Summary Cards */}
-      <div className={styles.statGrid}>
-        <div className={styles.statCard}>
-          <div className={`${styles.statIconBox} ${styles['statIconBox--blue']}`}>
-            <BookOpen className="w-5 h-5" />
-          </div>
-          <div className={styles.statInfo}>
-            <span className={styles.statValue}>{totalClasses}</span>
-            <span className={styles.statLabel}>Total Kelas / Rombel</span>
-          </div>
+      {/* Ringkasan rombel — bento asimetris */}
+      <div className="bento">
+        <div className="bento-tile bento-tile--primary bento-col-5 bento-full-sm">
+          <span className="bento-tile__head">
+            <span className="bento-tile__icon"><BookOpen /></span>
+            <span className="bento-tile__label">Total Kelas / Rombel</span>
+          </span>
+          <span className="bento-tile__value">{totalClasses}</span>
+          <span className="bento-tile__hint">Rombongan belajar terdaftar</span>
         </div>
 
-        <div className={styles.statCard}>
-          <div className={`${styles.statIconBox} ${styles['statIconBox--emerald']}`}>
-            <Users className="w-5 h-5" />
-          </div>
-          <div className={styles.statInfo}>
-            <span className={styles.statValue}>{totalStudents}</span>
-            <span className={styles.statLabel}>Total Siswa Terdaftar</span>
-          </div>
+        <div className="bento-tile bento-tile--accent bento-col-7">
+          <span className="bento-tile__head">
+            <span className="bento-tile__icon"><Users /></span>
+            <span className="bento-tile__label">Total Siswa Terdaftar</span>
+          </span>
+          <span className="bento-tile__value">{totalStudents}</span>
+          <span className="bento-tile__hint">Seluruh siswa di semua rombel</span>
         </div>
 
-        <div className={styles.statCard}>
-          <div className={`${styles.statIconBox} ${styles['statIconBox--purple']}`}>
-            <GraduationCap className="w-5 h-5" />
-          </div>
-          <div className={styles.statInfo}>
-            <span className={styles.statValue}>{avgStudentsPerClass}</span>
-            <span className={styles.statLabel}>Rata-rata Siswa / Kelas</span>
-          </div>
+        <div className="bento-tile bento-tile--violet bento-col-6">
+          <span className="bento-tile__head">
+            <span className="bento-tile__icon"><GraduationCap /></span>
+            <span className="bento-tile__label">Rata-rata Siswa / Kelas</span>
+          </span>
+          <span className="bento-tile__value">{avgStudentsPerClass}</span>
+          <span className="bento-tile__hint">Sebaran siswa per rombel</span>
         </div>
 
-        <div className={styles.statCard}>
-          <div className={`${styles.statIconBox} ${styles['statIconBox--amber']}`}>
-            <Calendar className="w-5 h-5" />
-          </div>
-          <div className={styles.statInfo}>
-            <span className={styles.statValue} style={{ fontSize: 'var(--text-lg)' }}>
-              {academicYearsList[0] || '2026/2027'}
-            </span>
-            <span className={styles.statLabel}>Tahun Ajaran Aktif</span>
-          </div>
+        <div className="bento-tile bento-tile--warning bento-col-6">
+          <span className="bento-tile__head">
+            <span className="bento-tile__icon"><Calendar /></span>
+            <span className="bento-tile__label">Tahun Ajaran Aktif</span>
+          </span>
+          <span className="bento-tile__value" style={{ fontSize: 'var(--text-xl)' }}>
+            {academicYearsList[0] || '2026/2027'}
+          </span>
+          <span className="bento-tile__hint">Dipakai pada kartu & laporan</span>
         </div>
       </div>
 
@@ -749,7 +746,7 @@ export default function KelasPage() {
       {/* Classes Table */}
       <div className={styles.tableCard}>
         <div className={styles.tableWrapper}>
-          <table className={styles.classTable}>
+          <table className={`${styles.classTable} ${styles.classTableBento}`}>
             <thead>
               <tr>
                 <th style={{ width: 44, textAlign: 'center' }}>
@@ -773,7 +770,10 @@ export default function KelasPage() {
                 const studentCount = cls.students?.length || 0;
 
                 return (
-                  <tr key={cls.id} style={{ background: isSelected ? 'rgba(14, 165, 233, 0.05)' : undefined }}>
+                  <tr
+                    key={cls.id}
+                    data-tone={isSelected ? 'primary' : studentCount > 0 ? 'accent' : 'muted'}
+                  >
                     <td style={{ textAlign: 'center' }}>
                       <input
                         type="checkbox"
