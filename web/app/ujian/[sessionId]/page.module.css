@@ -488,3 +488,72 @@
 
 .summaryDanger { color: var(--danger-700) !important; }
 .summarySuccess { color: var(--success-700) !important; }
+
+/* =============================================
+   Bilah aksi bawah (HP) — aksi utama siswa
+   ============================================= */
+.examBottomBar {
+  display: none;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+  background: var(--bg-primary);
+  border-top: 1px solid var(--border-color);
+  box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06);
+}
+
+.examBottomBtn {
+  flex: 1 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 52px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: var(--text-base);
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.examBottomBtn:active {
+  background: var(--bg-tertiary);
+}
+
+.examBottomBtn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.examBottomBtnPrimary {
+  background: var(--accent-600);
+  border-color: var(--accent-600);
+  color: #fff;
+}
+
+.examBottomBtnPrimary:active {
+  background: var(--accent-700);
+}
+
+@media (max-width: 768px) {
+  .examBottomBar {
+    display: flex;
+  }
+
+  /* Aksi sudah pindah ke bilah bawah, jadi header cukup memuat informasi */
+  .examActions {
+    display: none;
+  }
+
+  .examHeader {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'info'
+      'status';
+  }
+}

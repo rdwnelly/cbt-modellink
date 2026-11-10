@@ -1125,7 +1125,7 @@ export default function UjianPage() {
             aria-expanded={showTokenPanel}
           >
             <KeyRound className="w-4 h-4" />
-            <span className={styles.hideOnMobile}>Token Guru</span>
+            <span>Token Guru</span>
           </button>
           {!isFullscreen && (
             <button
@@ -1134,7 +1134,7 @@ export default function UjianPage() {
               onClick={() => { initAudio(); requestFullscreen(); }}
             >
               <Maximize2 className="w-4 h-4" />
-              <span className={styles.hideOnMobile}>Layar Penuh</span>
+              <span>Layar Penuh</span>
             </button>
           )}
         </div>
@@ -1181,6 +1181,29 @@ export default function UjianPage() {
           </div>
         )}
       </div>
+
+      {/* Bilah aksi bawah (hanya layar HP) — aksi utama dalam jangkauan ibu jari */}
+      <nav className={styles.examBottomBar} aria-label="Aksi ujian">
+        <button
+          type="button"
+          className={styles.examBottomBtn}
+          onClick={() => { setShowTokenPanel(v => !v); setTokenError(''); }}
+          aria-expanded={showTokenPanel}
+        >
+          <KeyRound className="w-5 h-5" />
+          <span>Token Guru</span>
+        </button>
+        {!isFullscreen && (
+          <button
+            type="button"
+            className={`${styles.examBottomBtn} ${styles.examBottomBtnPrimary}`}
+            onClick={() => { initAudio(); requestFullscreen(); }}
+          >
+            <Maximize2 className="w-5 h-5" />
+            <span>Layar Penuh</span>
+          </button>
+        )}
+      </nav>
     </div>
   );
 }

@@ -366,6 +366,8 @@
 }
 
 /* ---- Mobile Bottom Navigation ---- */
+/* Lima tujuan utama dalam jangkauan ibu jari. Tinggi 60px + area aman perangkat,
+   latar solid (bukan blur) agar kontras teks tetap tinggi di atas konten apa pun. */
 .mobileBottomNav {
   display: none;
   position: fixed;
@@ -373,63 +375,82 @@
   left: 0;
   right: 0;
   z-index: 20;
-  height: 64px;
-  background: rgba(255,255,255,0.97);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--bg-primary);
   border-top: 1px solid var(--border-color);
-  box-shadow: 0 -4px 20px rgba(0,0,0,0.08);
-  padding: 0 4px;
+  box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06);
   padding-bottom: env(safe-area-inset-bottom, 0px);
-  align-items: center;
-  justify-content: space-around;
+  align-items: stretch;
 }
 
 .mobileNavItem {
+  /* flex:1 + min-width:0 supaya lima item selalu muat di layar 360px */
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 6px 16px;
-  border-radius: var(--radius-md);
-  color: var(--text-tertiary);
+  justify-content: center;
+  gap: 4px;
+  height: 60px;
+  padding: 0 2px;
+  color: var(--text-secondary);
   text-decoration: none;
-  font-size: 10px;
-  font-weight: 600;
-  transition: all var(--transition-fast);
-  cursor: pointer;
   background: none;
   border: none;
-  min-width: 60px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--transition-fast);
+}
+
+.mobileNavLabel {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobileNavItem:active {
+  color: var(--primary-700);
+}
+
+.mobileNavItem:focus-visible {
+  outline: none;
+  box-shadow: inset var(--focus-ring);
+  border-radius: var(--radius-md);
 }
 
 .mobileNavItem.active {
-  color: var(--primary-600);
+  color: var(--primary-700);
 }
 
-.mobileNavItem.active svg {
-  color: var(--primary-600);
-}
-
+/* Penanda halaman aktif: pil terisi di belakang ikon, bukan sekadar beda warna,
+   supaya tetap terbaca bagi pengguna yang sulit membedakan warna. */
 .mobileNavIconWrap {
   position: relative;
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 26px;
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: var(--radius-full);
+  transition: background-color var(--transition-fast);
 }
 
-.mobileNavItem.active .mobileNavIconWrap::after {
-  content: '';
-  position: absolute;
-  bottom: -6px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--primary-600);
+.mobileNavIconWrap svg {
+  width: 20px;
+  height: 20px;
+}
+
+.mobileNavItem.active .mobileNavIconWrap {
+  background: var(--primary-50);
+}
+
+.mobileNavItem.active .mobileNavIconWrap svg {
+  color: var(--primary-700);
+  stroke-width: 2;
 }
 
 /* ---- Responsive Breakpoints ---- */
@@ -505,7 +526,8 @@
   .mainContent {
     margin-left: 0;
     /* Make room for bottom nav */
-    padding-bottom: 64px;
+    /* Ruang agar konten terakhir tidak tertutup bilah navigasi bawah */
+    padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px) + var(--space-4));
   }
 
   .mobileHeader {

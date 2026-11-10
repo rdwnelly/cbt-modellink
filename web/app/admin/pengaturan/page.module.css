@@ -950,3 +950,51 @@
     flex: 1;
   }
 }
+
+@media (max-width: 768px) {
+  /* Layar HP: keempat tab harus terlihat sekaligus tanpa digeser.
+     Tab non-aktif cukup ikon; tab aktif tetap berlabel agar posisi jelas. */
+  .tabNav {
+    overflow-x: visible;
+  }
+
+  .tabBtn {
+    flex: 0 0 auto;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 10px;
+  }
+
+  .tabBtn > span {
+    display: none;
+  }
+
+  .tabBtn.active {
+    flex: 1 1 auto;
+  }
+
+  .tabBtn.active > span {
+    display: inline;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Layar kecil: dahulukan isi. Judul diperkecil dan paragraf penjelasan
+     disembunyikan karena bukan informasi utama. */
+  .pageTitle {
+    font-size: var(--text-xl);
+  }
+
+  .pageSubtitle {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  /* Anak grid tidak boleh lebih lebar dari kolomnya. Tanpa min-width:0, kartu
+     ikut melebar mengikuti konten terpanjang dan menggeser seluruh halaman. */
+  .twoColLayout > * {
+    min-width: 0;
+  }
+}

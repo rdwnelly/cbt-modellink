@@ -376,27 +376,15 @@ function MasukUjianContent() {
                 </div>
               )}
 
-              {/* Quick Actions: Pindai QR & Install Aplikasi */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowScannerModal(true)}
-                  className="btn btn--ghost btn--lg"
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
-                >
-                  <QrCode className="w-5 h-5 text-sky-600" />
-                  <span>Pindai QR</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowInstallModal(true)}
-                  className="btn btn--ghost btn--lg"
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
-                >
-                  <Download className="w-5 h-5 text-emerald-600" />
-                  <span>Install Aplikasi</span>
-                </button>
-              </div>
+              {/* Jalur tercepat: pindai QR dari kartu ujian */}
+              <button
+                type="button"
+                onClick={() => setShowScannerModal(true)}
+                className="btn btn--ghost btn--lg btn--block"
+              >
+                <QrCode className="w-5 h-5 text-sky-600" />
+                <span>Pindai QR Code</span>
+              </button>
 
               <div className={styles.authDivider}>atau ketik kode</div>
 
@@ -642,18 +630,16 @@ function MasukUjianContent() {
             </form>
           )}
 
-          <div className={styles.authFooter} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '14px', flexWrap: 'wrap' }}>
+          <div className={`${styles.authFooter} ${styles.footerLinks}`}>
             <button
               type="button"
               onClick={() => setShowInstallModal(true)}
-              className={`${styles.authLink} inline-flex items-center gap-1.5`}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+              className={styles.footerLink}
             >
               <Smartphone className="w-4 h-4 text-emerald-600" />
               <span>Install Aplikasi</span>
             </button>
-            <span style={{ color: 'var(--border-color)' }}>•</span>
-            <Link href="/login" className={`${styles.authLink} inline-flex items-center gap-1.5`}>
+            <Link href="/login" className={styles.footerLink}>
               <GraduationCap className="w-4 h-4 text-sky-600" />
               <span>Masuk sebagai guru</span>
             </Link>

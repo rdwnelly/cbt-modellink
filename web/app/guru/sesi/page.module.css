@@ -793,7 +793,8 @@
 
 @media (max-width: 480px) {
   .statGrid {
-    grid-template-columns: 1fr;
+    /* Tetap 2 kolom di HP: kartu statistik ringkas, hemat ruang vertikal */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -814,7 +815,8 @@
 
 @media (max-width: 480px) {
   .statGrid {
-    grid-template-columns: minmax(0, 1fr);
+    /* Tetap 2 kolom: 4 kartu statistik cukup 2 baris, bukan 4 */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -841,5 +843,40 @@
   /* Header tersusun vertikal di HP: jangan biarkan flex-basis menjadi tinggi */
   .headerLeft {
     flex: none;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Layar kecil: dahulukan isi. Judul diperkecil dan paragraf penjelasan
+     disembunyikan karena bukan informasi utama. */
+  .pageTitle {
+    font-size: var(--text-xl);
+  }
+
+  .pageSubtitle {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Dua kolom di HP membuat label terlalu sempit untuk satu baris.
+     Biarkan membungkus (bukan dipotong "...") dan ikon diperkecil. */
+  .statLabel {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.35;
+  }
+
+  .statCard {
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .statIconBox {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
   }
 }

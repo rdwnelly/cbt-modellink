@@ -905,7 +905,76 @@
     background: var(--bg-secondary);
   }
 
-  /* Search Input */
+    /* Tabel bertumpuk di layar HP.
+     Tambahkan kelas `table--stack` pada <table> dan `data-label` pada tiap <td>:
+     baris berubah menjadi kartu dengan label di kiri dan nilai di kanan,
+     sehingga tidak perlu digeser mendatar. */
+  @media (max-width: 768px) {
+    .table--stack thead {
+      display: none;
+    }
+
+    .table--stack,
+    .table--stack tbody,
+    .table--stack tr,
+    .table--stack td {
+      display: block;
+      width: 100%;
+    }
+
+    .table--stack tr {
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      background: var(--bg-primary);
+      padding: var(--space-2) var(--space-3);
+      margin-bottom: var(--space-2);
+    }
+
+    .table--stack tr:hover td {
+      background: transparent;
+    }
+
+    .table--stack td {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: left !important;
+    }
+
+    .table--stack td:last-child {
+      border-bottom: none;
+    }
+
+    .table--stack td::before {
+      content: attr(data-label);
+      flex-shrink: 0;
+      font-size: var(--text-xs);
+      font-weight: 600;
+      color: var(--text-tertiary);
+    }
+
+    /* Sel tanpa data-label (mis. avatar) tampil penuh tanpa label */
+    .table--stack td:not([data-label]) {
+      justify-content: flex-start;
+    }
+
+    .table--stack td:not([data-label])::before {
+      content: none;
+    }
+
+    /* :has() agar hanya pembungkus tabel bertumpuk yang kehilangan gulir;
+       tabel lain tetap bisa digeser mendatar di dalam pembungkusnya. */
+    .table-wrapper:has(.table--stack) {
+      border: none;
+      border-radius: 0;
+      overflow: visible;
+    }
+  }
+
+/* Search Input */
   .search-input {
     position: relative;
   }

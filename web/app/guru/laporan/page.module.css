@@ -894,3 +894,15 @@
     flex: none;
   }
 }
+
+@media (max-width: 480px) {
+  /* Layar kecil: dahulukan isi. Judul diperkecil dan paragraf penjelasan
+     disembunyikan karena bukan informasi utama. */
+  .pageTitle {
+    font-size: var(--text-xl);
+  }
+
+  .pageSubtitle {
+    display: none;
+  }
+}

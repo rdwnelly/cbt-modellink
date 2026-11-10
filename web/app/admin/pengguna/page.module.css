@@ -363,7 +363,8 @@
 
 @media (max-width: 480px) {
   .statGrid {
-    grid-template-columns: 1fr;
+    /* Tetap 2 kolom di HP: kartu statistik ringkas, hemat ruang vertikal */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -390,5 +391,17 @@
   /* Header tersusun vertikal di HP: jangan biarkan flex-basis menjadi tinggi */
   .headerLeft {
     flex: none;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Layar kecil: dahulukan isi. Judul diperkecil dan paragraf penjelasan
+     disembunyikan karena bukan informasi utama. */
+  .pageTitle {
+    font-size: var(--text-xl);
+  }
+
+  .pageSubtitle {
+    display: none;
   }
 }

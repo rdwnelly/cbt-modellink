@@ -505,7 +505,7 @@ export default function PenggunaPage() {
       {/* Users Table */}
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-wrapper">
-          <table className="table">
+          <table className="table table--stack">
             <thead>
               <tr>
                 <th style={{ width: '48px' }}>Pengguna</th>
@@ -530,7 +530,7 @@ export default function PenggunaPage() {
                         {getInitials(user.full_name)}
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Nama">
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                           <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
@@ -548,23 +548,23 @@ export default function PenggunaPage() {
                         </span>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Email">
                       <div className="inline-flex items-center gap-1.5" style={{ fontSize: 'var(--text-xs)' }}>
                         <Mail className="w-3.5 h-3.5 text-slate-400" />
                         <span style={{ fontFamily: 'var(--font-mono)' }}>{user.email}</span>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Peran">
                       <span className={`badge badge--${user.role === 'admin' ? 'active' : 'completed'}`}>
                         {user.role === 'admin' ? <><ShieldCheck className="w-3.5 h-3.5 inline mr-1" />Administrator</> : <><GraduationCap className="w-3.5 h-3.5 inline mr-1" />Guru</>}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Sesi ujian">
                       <span className="badge badge--neutral" style={{ fontSize: '11px' }}>
                         <FileText className="w-3.5 h-3.5 inline mr-1" />{user.exam_session_count || 0} sesi
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <button
                           type="button"
@@ -580,7 +580,7 @@ export default function PenggunaPage() {
                         </span>
                       </div>
                     </td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td data-label="Aksi" style={{ textAlign: 'right' }}>
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                         <button
                           className="btn btn--ghost btn--sm p-1.5"

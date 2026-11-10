@@ -392,5 +392,70 @@
   /* Header tersusun vertikal di HP: jangan biarkan flex-basis menjadi tinggi */
   .headerLeft {
     flex: none;
+    width: 100%;
+  }
+
+  .pageHeader {
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+
+  /* Judul + lencana boleh turun baris, jangan mendorong halaman melebar */
+  .titleRow {
+    flex-wrap: wrap;
+  }
+
+  .headerActions {
+    width: 100%;
+  }
+
+  .headerActions > button,
+  .headerActions > a {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* Penyebab utama halaman melebar: pratinjau kartu minimal 420px.
+     Di HP cukup satu kartu per baris selebar layar. */
+  .cardsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .configSidebar,
+  .cardsPreviewContainer {
+    min-width: 0;
+  }
+
+  .layoutGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Tab pengaturan kartu: bisa digeser mendatar, bukan memaksa halaman melebar */
+  .toggleGroup {
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .toggleGroup::-webkit-scrollbar {
+    display: none;
+  }
+
+  .toggleBtn {
+    flex: 0 0 auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Layar kecil: dahulukan isi. Judul diperkecil dan paragraf penjelasan
+     disembunyikan karena bukan informasi utama. */
+  .pageTitle {
+    font-size: var(--text-xl);
+  }
+
+  .pageSubtitle {
+    display: none;
   }
 }

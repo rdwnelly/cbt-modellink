@@ -311,6 +311,8 @@ export default function PengaturanPage() {
           type="button"
           onClick={() => setActiveTab('school')}
           className={`${styles.tabBtn} ${activeTab === 'school' ? styles.active : ''}`}
+          title="Identitas Sekolah"
+          aria-label="Identitas Sekolah"
         >
           <Building2 className="w-4 h-4" />
           <span>Identitas Sekolah</span>
@@ -320,6 +322,8 @@ export default function PengaturanPage() {
           type="button"
           onClick={() => setActiveTab('security')}
           className={`${styles.tabBtn} ${activeTab === 'security' ? styles.active : ''}`}
+          title="Kebijakan Keamanan"
+          aria-label="Kebijakan Keamanan"
         >
           <ShieldAlert className="w-4 h-4" />
           <span>Kebijakan Keamanan</span>
@@ -329,6 +333,8 @@ export default function PengaturanPage() {
           type="button"
           onClick={() => setActiveTab('integrasi')}
           className={`${styles.tabBtn} ${activeTab === 'integrasi' ? styles.active : ''}`}
+          title="Integrasi Google Form"
+          aria-label="Integrasi Google Form"
         >
           <Link2 className="w-4 h-4" />
           <span>Integrasi Google Form</span>
@@ -338,6 +344,8 @@ export default function PengaturanPage() {
           type="button"
           onClick={() => setActiveTab('system')}
           className={`${styles.tabBtn} ${activeTab === 'system' ? styles.active : ''}`}
+          title="Sistem & Kiosk"
+          aria-label="Sistem & Kiosk"
         >
           <Server className="w-4 h-4" />
           <span>Sistem & Kiosk</span>
@@ -347,6 +355,8 @@ export default function PengaturanPage() {
           type="button"
           onClick={() => setActiveTab('stats')}
           className={`${styles.tabBtn} ${activeTab === 'stats' ? styles.active : ''}`}
+          title="Ringkasan Database"
+          aria-label="Ringkasan Database"
         >
           <Database className="w-4 h-4" />
           <span>Ringkasan Database</span>

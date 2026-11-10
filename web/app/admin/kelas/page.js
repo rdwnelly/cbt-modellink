@@ -781,7 +781,7 @@ export default function KelasPage() {
                         onChange={() => handleToggleSelect(cls.id)}
                       />
                     </td>
-                    <td>
+                    <td data-label="Kelas">
                       <div className={styles.classNameCell}>
                         <span className={styles.classNameText}>{cls.name}</span>
                         <span className={styles.classMetaText}>
@@ -789,17 +789,17 @@ export default function KelasPage() {
                         </span>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Tingkat">
                       <span className={`${styles.gradeBadge} ${getGradeBadgeClass(cls.grade)}`}>
                         {cls.grade ? `Kelas ${cls.grade}` : 'Umum'}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Tahun ajaran">
                       <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>
                         {cls.academic_year || '-'}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Siswa">
                       <button
                         type="button"
                         className={`${styles.studentCountBadge} ${studentCount > 0 ? styles['studentCountBadge--active'] : ''}`}
@@ -813,7 +813,7 @@ export default function KelasPage() {
                         <span>{studentCount} Siswa</span>
                       </button>
                     </td>
-                    <td>
+                    <td data-label="Aksi">
                       <div className={styles.actionGroup} style={{ justifyContent: 'flex-end' }}>
                         <button
                           type="button"
