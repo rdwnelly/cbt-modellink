@@ -44,6 +44,37 @@ cbt-modellink/
 3. Aktifkan **Anonymous Sign-Ins** di Supabase Dashboard: `Authentication > Providers > Anonymous Sign-Ins`.
 4. Aktifkan **Realtime** untuk tabel `student_sessions`, `violations`, dan `exam_sessions`.
 
+#### ⚠️ Jaga agar proyek Supabase tidak dijeda
+Supabase paket gratis **menjeda proyek setelah 1 minggu tanpa aktivitas**. Proyek yang dijeda membuat
+subdomainnya berhenti dikenali DNS, sehingga **login guru/admin dan ujian siswa gagal total** sampai
+dipulihkan manual lewat tombol *Restore project* di dashboard.
+
+Repositori ini sudah memuat penjaga aktivitas otomatis di
+[`.github/workflows/supabase-keepalive.yml`](.github/workflows/supabase-keepalive.yml): tiap 2 hari ia
+menjalankan satu kueri ringan ke database. Agar aktif, tambahkan dua secret di
+**GitHub > Settings > Secrets and variables > Actions > New repository secret**:
+
+| Nama secret | Isi |
+|---|---|
+| `SUPABASE_URL` | `https://xxxxxxxx.supabase.co` (sama dengan `NEXT_PUBLIC_SUPABASE_URL`) |
+| `SUPABASE_ANON_KEY` | Kunci **anon public** dari Supabase, bukan `service_role` |
+
+Setelah secret terisi, buka tab **Actions > Penjaga Aktivitas Supabase > Run workflow** untuk menguji
+sekali secara manual. Skripnya juga bisa dijalankan dari komputer:
+
+```bash
+SUPABASE_URL=https://xxxxxxxx.supabase.co SUPABASE_ANON_KEY=xxx ./scripts/keepalive.sh
+```
+
+**Cara mengenali proyek yang sedang dijeda** (bila suatu saat login mati total):
+```bash
+nslookup <ref>.supabase.co        # NXDOMAIN padahal supabase.com normal = dijeda
+supabase projects list            # cari "status":"INACTIVE"
+```
+
+Untuk pemakaian ujian sungguhan, paket **Pro ($25/bulan)** tidak pernah menjeda proyek dan menyediakan
+cadangan harian — lebih aman daripada mengandalkan penjaga aktivitas saja.
+
 ### 2. Web Application (Next.js)
 
 **Menjalankan langsung dari folder utama (Root):**

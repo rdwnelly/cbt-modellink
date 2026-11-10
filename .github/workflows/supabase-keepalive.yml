@@ -1,0 +1,39 @@
+name: Penjaga Aktivitas Supabase
+
+# Supabase paket gratis menjeda proyek setelah 1 minggu tanpa aktivitas, dan proyek
+# yang dijeda membuat login guru/admin serta ujian siswa gagal total sampai dipulihkan
+# manual. Alur kerja ini menyentuh database tiap 2 hari agar itu tidak pernah terjadi.
+#
+# Perlu dua secret di repositori (Settings > Secrets and variables > Actions):
+#   SUPABASE_URL       contoh: https://xxxxxxxx.supabase.co
+#   SUPABASE_ANON_KEY  kunci "anon public" dari Supabase (bukan service_role)
+#
+# Catatan: GitHub menonaktifkan jadwal otomatis setelah 60 hari tanpa aktivitas hanya
+# pada repositori PUBLIK. Repositori ini privat, jadi jadwalnya tetap berjalan. Bila
+# suatu saat repositori dijadikan publik, pastikan ada commit minimal tiap 60 hari.
+
+on:
+  schedule:
+    # Tiap 2 hari pukul 02:00 UTC (09:00 WIB / 11:00 WIT).
+    # Jeda maksimal 2 hari, jadi masih aman walau 2 kali jalan berturut-turut gagal.
+    - cron: '0 2 */2 * *'
+  workflow_dispatch: # tombol "Run workflow" untuk menjalankan manual
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    name: Sentuh database
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v4
+
+      - name: Kueri ringan ke Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: ./scripts/keepalive.sh
