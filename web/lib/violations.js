@@ -13,7 +13,7 @@ export function cleanDescription(description) {
  * Catat satu pelanggaran lalu kunci sesi siswa bila mencapai batas kebijakan ujian.
  * violation_count dinaikkan oleh trigger database saat insert.
  *
- * Mengembalikan { violation, locked, maxViolations } atau { error }.
+ * Mengembalikan { violation, locked, maxViolations, violationCount } atau { error }.
  */
 export async function recordViolation(supabase, { studentSessionId, examSessionId, type, description, deviceType }) {
   const { data: violation, error } = await supabase
@@ -48,8 +48,11 @@ export async function recordViolation(supabase, { studentSessionId, examSessionI
   const maxViolations = examSession?.security_policy?.max_violations || 5;
   const autoLock = examSession?.security_policy?.auto_lock_on_limit ?? true;
 
+  // Jumlah resmi dari database (dinaikkan trigger) — dipakai klien agar hitungan selalu sinkron
+  const violationCount = studentSession?.violation_count ?? null;
+
   if (studentSession?.status === 'locked') {
-    return { violation, locked: true, maxViolations };
+    return { violation, locked: true, maxViolations, violationCount };
   }
 
   if (autoLock && (studentSession?.violation_count || 0) >= maxViolations) {
@@ -57,8 +60,8 @@ export async function recordViolation(supabase, { studentSessionId, examSessionI
       .from('student_sessions')
       .update({ status: 'locked' })
       .eq('id', studentSessionId);
-    return { violation, locked: true, maxViolations };
+    return { violation, locked: true, maxViolations, violationCount };
   }
 
-  return { violation, locked: false, maxViolations };
+  return { violation, locked: false, maxViolations, violationCount };
 }

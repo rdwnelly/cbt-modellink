@@ -1,0 +1,320 @@
+/* =========================================================
+   Kartu Peserta Ujian — UKURAN BAKU CETAK
+   ---------------------------------------------------------
+   Kertas A4 (210 × 297 mm), batas aman 10 mm di setiap sisi.
+   Area cetak 190 × 276,5 mm dibagi 6 petak (2 × 3) berukuran
+   95 × 92,2 mm. Kartu = 90 × 86 mm di tengah petak.
+
+   Semua ukuran isi kartu ditulis dalam MILIMETER SUNGGUHAN:
+     --u = lebar kartu / 90  → saat dicetak 1 --u = 1 mm
+   Jadi kotak pas foto 20 × 30 --u tercetak tepat 2 × 3 cm.
+   Di layar kartu boleh membesar/mengecil, proporsinya tetap.
+   ========================================================= */
+
+.root {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 460px;
+  aspect-ratio: 90 / 86;
+}
+
+.card {
+  --u: calc(100cqw / 90);
+
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  /* Sisa ruang dibagi rata antar-bagian (tanpa celah besar di satu tempat) */
+  justify-content: space-between;
+  padding: calc(var(--u) * 2) calc(var(--u) * 2.4) calc(var(--u) * 1.8);
+  border: calc(var(--u) * 0.45) solid #000;
+  background: #fff;
+  color: #000;
+  font-family: 'Times New Roman', Times, 'Liberation Serif', serif;
+  line-height: 1.2;
+  user-select: none;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* ---------- 1. Kop ---------- */
+.kop {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.4);
+  padding-bottom: calc(var(--u) * 1.1);
+  border-bottom: calc(var(--u) * 0.9) double #000;
+  flex-shrink: 0;
+}
+
+.logo {
+  width: calc(var(--u) * 12);
+  height: calc(var(--u) * 12);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.logo svg,
+.logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.kopText {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.school {
+  font-size: calc(var(--u) * 3.2);
+  line-height: 1.12;
+  /* Nama sekolah panjang maksimal 2 baris agar tinggi kartu tetap */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cardTitle {
+  font-size: calc(var(--u) * 3);
+  line-height: 1.15;
+  margin-top: calc(var(--u) * 0.4);
+}
+
+.year {
+  font-size: calc(var(--u) * 2.6);
+  line-height: 1.15;
+  margin-top: calc(var(--u) * 0.3);
+}
+
+/* ---------- 2. Nama ujian ---------- */
+.examType {
+  flex-shrink: 0;
+  text-align: center;
+  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-size: calc(var(--u) * 3);
+  margin: calc(var(--u) * 1) 0 calc(var(--u) * 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 3. Biodata & kotak pas foto ---------- */
+
+/* Kotak pas foto — ukuran fisik pasti (2 × 3 cm atau 3 × 4 cm) */
+.photo {
+  --pw: 20;
+  --ph: 30;
+
+  position: relative;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  width: calc(var(--u) * var(--pw));
+  height: calc(var(--u) * var(--ph));
+  border: calc(var(--u) * 0.3) dashed #000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 0.6);
+  text-align: center;
+  background: #fff;
+}
+
+.photo3x4 {
+  --pw: 30;
+  --ph: 40;
+}
+
+.photoLabel {
+  font-size: calc(var(--u) * 1.65);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.15;
+}
+
+.photoSize {
+  font-size: calc(var(--u) * 3.4);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.photoUnit {
+  font-size: calc(var(--u) * 1.8);
+  font-weight: 700;
+}
+
+/* Tanda ukuran: lebar di bawah kotak, tinggi di sisi kanan */
+.dimW,
+.dimH {
+  position: absolute;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: calc(var(--u) * 1.35);
+  font-weight: 700;
+  color: #000;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.dimW {
+  left: 50%;
+  bottom: calc(var(--u) * 0.7);
+  transform: translateX(-50%);
+}
+
+.dimH {
+  right: calc(var(--u) * 0.1);
+  top: 50%;
+  transform: translateY(-50%) rotate(-90deg);
+  transform-origin: center;
+}
+
+
+.bio {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: max-content calc(var(--u) * 2.4) minmax(0, 1fr);
+  column-gap: calc(var(--u) * 0.3);
+  row-gap: calc(var(--u) * 0.5);
+  font-size: calc(var(--u) * 3.4);
+  line-height: 1.28;
+  flex-shrink: 0;
+}
+
+.bioLabel {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bioColon {
+  text-align: center;
+}
+
+.bioValue {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bioName {
+  font-weight: 700;
+}
+
+.examNumber {
+  font-family: 'Courier New', Courier, monospace;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.qr {
+  width: calc(var(--u) * 12);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--u) * 0.4);
+}
+
+.qr img,
+.qr svg {
+  width: calc(var(--u) * 11);
+  height: calc(var(--u) * 11);
+  border: calc(var(--u) * 0.25) solid #000;
+  padding: calc(var(--u) * 0.4);
+  background: #fff;
+  display: block;
+}
+
+.qrCaption {
+  font-size: calc(var(--u) * 1.5);
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+}
+
+/* ---------- 4. QR (kiri) + pengesahan (kanan) ---------- */
+.footRow {
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--u) * 3);
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+/* Tanda tangan selalu di kanan, walau tanpa foto / QR */
+.footRow > .sign {
+  margin-left: auto;
+}
+
+.sign {
+  width: calc(var(--u) * 42);
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.signRole {
+  font-size: calc(var(--u) * 2.9);
+  font-weight: 700;
+}
+
+.signDate {
+  font-size: calc(var(--u) * 2.45);
+  margin-top: calc(var(--u) * 0.2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.signArea {
+  height: calc(var(--u) * 10);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.signArea svg,
+.signArea img {
+  height: 100%;
+  width: auto;
+  max-width: calc(var(--u) * 24);
+  object-fit: contain;
+}
+
+.signName {
+  font-size: calc(var(--u) * 3);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: calc(var(--u) * 0.5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Saat dicetak: ukuran fisik pasti 90 × 86 mm */
+@media print {
+  .root {
+    width: 90mm !important;
+    max-width: none !important;
+    height: 86mm !important;
+  }
+}

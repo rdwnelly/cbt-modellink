@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:hp": "next dev -H 0.0.0.0",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
@@ -14,7 +15,7 @@
     "@tailwindcss/postcss": "^4.3.3",
     "html5-qrcode": "^2.3.8",
     "lucide-react": "^1.48.0",
-    "next": "16.3.6",
+    "next": "16.4.6",
     "postcss": "^8.5.28",
     "qrcode": "^1.5.4",
     "react": "19.2.8",
@@ -23,7 +24,7 @@
   },
   "devDependencies": {
     "eslint": "^9",
-    "eslint-config-next": "16.3.6"
+    "eslint-config-next": "16.4.6"
   },
   "optionalDependencies": {
     "@tailwindcss/oxide-linux-x64-gnu": "4.3.3",

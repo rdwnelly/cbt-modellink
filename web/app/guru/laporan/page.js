@@ -15,6 +15,7 @@ import {
   copyToClipboard,
 } from '@/lib/utils';
 import DeviceIcon from '@/components/DeviceIcon';
+import StudentDetailModal from '@/components/StudentDetailModal';
 import {
   BarChart2,
   FileText,
@@ -574,6 +575,7 @@ export default function LaporanPage() {
               return (
                 <div
                   key={s.id}
+                  data-status={s.status}
                   className={`${styles.sessionItem} ${isSelected ? styles.sessionItemActive : ''}`}
                   onClick={() => handleSelectSession(s)}
                 >
@@ -614,7 +616,7 @@ export default function LaporanPage() {
           ) : sessionDetail ? (
             <>
               {/* Banner Header Card */}
-              <div className={styles.reportBanner}>
+              <div className={styles.reportBanner} data-status={sessionDetail.status}>
                 <div className={styles.bannerTop}>
                   <div className={styles.bannerTitleBlock}>
                     <h2 className={styles.bannerTitle}>{sessionDetail.title}</h2>
@@ -805,7 +807,7 @@ export default function LaporanPage() {
                   onClick={() => setActiveTab('participants')}
                 >
                   <Users className="w-4 h-4" />
-                  <span>Daftar Peserta & Integritas ({filteredStudents.length})</span>
+                  <span>Peserta<span className={styles.tabLong}> & Integritas</span> ({filteredStudents.length})</span>
                 </button>
 
                 <button
@@ -813,7 +815,7 @@ export default function LaporanPage() {
                   onClick={() => setActiveTab('feed')}
                 >
                   <History className="w-4 h-4" />
-                  <span>Feed Log Pelanggaran ({sessionDetail.violations?.length || 0})</span>
+                  <span><span className={styles.tabLong}>Feed Log </span>Pelanggaran ({sessionDetail.violations?.length || 0})</span>
                 </button>
 
                 <button
@@ -821,7 +823,7 @@ export default function LaporanPage() {
                   onClick={() => setActiveTab('audit')}
                 >
                   <ShieldCheck className="w-4 h-4" />
-                  <span>Log Aksi Pengawas / Reset ({sessionDetail.reset_logs?.length || 0})</span>
+                  <span><span className={styles.tabLong}>Log Aksi </span>Pengawas<span className={styles.tabLong}> / Reset</span> ({sessionDetail.reset_logs?.length || 0})</span>
                 </button>
               </div>
 
@@ -889,13 +891,12 @@ export default function LaporanPage() {
                     </div>
                   </div>
 
-                  {/* Student Table */}
-                  <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+                  {/* Daftar siswa: tiap baris jadi tile bento, jadi tidak perlu bingkai kartu */}
+                  <div>
                     <div className="table-wrapper">
-                      <table className="table">
+                      <table className="table table--bento table--bento-grid">
                         <thead>
                           <tr>
-                            <th style={{ width: '40px' }}>No</th>
                             <th>Nama Siswa</th>
                             <th>Kelas</th>
                             <th>Status Ujian</th>
@@ -908,14 +909,26 @@ export default function LaporanPage() {
                         <tbody>
                           {filteredStudents.map((st, idx) => {
                             const isViolated = (st.violation_count || 0) > 0;
+                            // Rona tile mengikuti arti: merah = rawan (≥3), amber = ada pelanggaran,
+                            // hijau-teal = selesai bersih, biru = masih mengerjakan
+                            const tone = (st.violation_count || 0) >= 3
+                              ? 'danger'
+                              : isViolated
+                              ? 'warning'
+                              : st.status === 'completed'
+                              ? 'accent'
+                              : 'primary';
                             return (
-                              <tr key={st.id}>
-                                <td style={{ textAlign: 'center', color: 'var(--text-tertiary)', fontSize: '11px' }}>
-                                  {idx + 1}
-                                </td>
+                              <tr
+                                key={st.id}
+                                data-tone={tone}
+                                className="is-clickable"
+                                onClick={() => setSelectedStudent(st)}
+                              >
                                 <td>
-                                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                  <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                                     <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                                      <span style={{ color: 'var(--text-tertiary)', fontWeight: 600 }}>{idx + 1}. </span>
                                       {st.student_name}
                                     </span>
                                     <span style={{ fontSize: '11px', color: 'var(--text-tertiary)' }}>
@@ -923,17 +936,17 @@ export default function LaporanPage() {
                                     </span>
                                   </div>
                                 </td>
-                                <td>
+                                <td data-label="Kelas">
                                   <span className="badge badge--neutral" style={{ fontSize: '11px' }}>
                                     {st.student_class}
                                   </span>
                                 </td>
-                                <td>
+                                <td data-label="Status">
                                   <span className={`badge badge--${st.status}`}>
                                     {STUDENT_STATUS_LABELS[st.status] || st.status}
                                   </span>
                                 </td>
-                                <td>
+                                <td data-label="Perangkat">
                                   <span className="inline-flex items-center gap-1.5" style={{ fontSize: '11px' }}>
                                     <DeviceIcon type={st.device_type} className="w-3.5 h-3.5 text-slate-500" />
                                     <span>
@@ -941,7 +954,7 @@ export default function LaporanPage() {
                                     </span>
                                   </span>
                                 </td>
-                                <td>
+                                <td data-label="Pelanggaran">
                                   <span
                                     style={{
                                       padding: '2px 8px',
@@ -963,7 +976,7 @@ export default function LaporanPage() {
                                     {st.violation_count || 0}x
                                   </span>
                                 </td>
-                                <td>
+                                <td data-label="Waktu">
                                   <div style={{ display: 'flex', flexDirection: 'column', fontSize: '11px' }}>
                                     <span>Masuk: {st.joined_at ? formatTime(st.joined_at) : '-'}</span>
                                     <span style={{ color: 'var(--text-tertiary)' }}>
@@ -971,7 +984,7 @@ export default function LaporanPage() {
                                     </span>
                                   </div>
                                 </td>
-                                <td style={{ textAlign: 'right' }}>
+                                <td data-label="Aksi" data-span="full">
                                   <button
                                     className="btn btn--secondary btn--sm inline-flex items-center gap-1"
                                     onClick={() => setSelectedStudent(st)}
@@ -987,7 +1000,7 @@ export default function LaporanPage() {
 
                           {filteredStudents.length === 0 && (
                             <tr>
-                              <td colSpan={8} style={{ textAlign: 'center', padding: 'var(--space-8)', color: 'var(--text-tertiary)' }}>
+                              <td colSpan={7} style={{ textAlign: 'center', padding: 'var(--space-8)', color: 'var(--text-tertiary)' }}>
                                 Tidak ada data siswa yang cocok dengan filter.
                               </td>
                             </tr>
@@ -1020,7 +1033,12 @@ export default function LaporanPage() {
                         const student = sessionDetail.student_sessions?.find(s => s.id === v.student_session_id);
                         const label = VIOLATION_LABELS[v.type] || v.type;
                         return (
-                          <div key={v.id || idx} className={styles.feedItem}>
+                          <div
+                            key={v.id || idx}
+                            className={`${styles.feedItem} ${student ? 'is-clickable' : ''}`}
+                            onClick={student ? () => setSelectedStudent(student) : undefined}
+                            title={student ? `Lihat detail ${student.student_name}` : undefined}
+                          >
                             <div className={styles.feedLeft}>
                               <div className={styles.feedIconBox}>
                                 <AlertTriangle className="w-4 h-4" />
@@ -1070,7 +1088,12 @@ export default function LaporanPage() {
                       .map((log, idx) => {
                         const student = sessionDetail.student_sessions?.find(s => s.id === log.student_session_id);
                         return (
-                          <div key={log.id || idx} className={styles.feedItem}>
+                          <div
+                            key={log.id || idx}
+                            className={`${styles.feedItem} ${student ? 'is-clickable' : ''}`}
+                            onClick={student ? () => setSelectedStudent(student) : undefined}
+                            title={student ? `Lihat detail ${student.student_name}` : undefined}
+                          >
                             <div className={styles.feedLeft}>
                               <div className={styles.feedIconBox} style={{ background: 'var(--primary-50)', color: 'var(--primary-600)' }}>
                                 <ShieldCheck className="w-4 h-4" />
@@ -1109,179 +1132,14 @@ export default function LaporanPage() {
         </main>
       </div>
 
-      {/* =========================================================================
-          STUDENT AUDIT DRAWER (Individual student timeline & details)
-         ========================================================================= */}
+      {/* Popup detail peserta — muncul setiap kali peserta diklik */}
       {selectedStudent && (
-        <div className={styles.drawerBackdrop} onClick={() => setSelectedStudent(null)}>
-          <div className={styles.drawer} onClick={(e) => e.stopPropagation()}>
-            <div className={styles.drawerHeader}>
-              <div>
-                <h3 className={styles.drawerTitle}>Riwayat Detail Peserta</h3>
-                <p className={styles.drawerSubtitle}>
-                  {selectedStudent.student_name} • NIS: {selectedStudent.student_nis || '-'}
-                </p>
-              </div>
-              <button className="modal__close" onClick={() => setSelectedStudent(null)}>
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className={styles.drawerBody}>
-              {/* Profile Card */}
-              <div className={styles.drawerProfileBox}>
-                <div>
-                  <span style={{ color: 'var(--text-tertiary)', fontWeight: 600 }}>Rombel / Kelas:</span>
-                  <div style={{ fontWeight: 700 }}>{selectedStudent.student_class}</div>
-                </div>
-                <div>
-                  <span style={{ color: 'var(--text-tertiary)', fontWeight: 600 }}>Status Saat Ini:</span>
-                  <div>
-                    <span className={`badge badge--${selectedStudent.status}`}>
-                      {STUDENT_STATUS_LABELS[selectedStudent.status] || selectedStudent.status}
-                    </span>
-                  </div>
-                </div>
-                <div>
-                  <span style={{ color: 'var(--text-tertiary)', fontWeight: 600 }}>Perangkat Ujian:</span>
-                  <div style={{ fontWeight: 700 }}>
-                    {selectedStudent.device_type === 'android' ? 'Android App' : selectedStudent.device_type === 'ios' ? 'iOS App' : 'Web Browser'}
-                  </div>
-                </div>
-                <div>
-                  <span style={{ color: 'var(--text-tertiary)', fontWeight: 600 }}>Total Pelanggaran:</span>
-                  <div style={{ fontWeight: 800, color: (selectedStudent.violation_count || 0) > 0 ? 'var(--danger-600)' : 'var(--accent-600)' }}>
-                    {selectedStudent.violation_count || 0} Kali
-                  </div>
-                </div>
-                <div>
-                  <span style={{ color: 'var(--text-tertiary)', fontWeight: 600 }}>Waktu Bergabung:</span>
-                  <div>{selectedStudent.joined_at ? formatDateTime(selectedStudent.joined_at) : '-'}</div>
-                </div>
-                <div>
-                  <span style={{ color: 'var(--text-tertiary)', fontWeight: 600 }}>Waktu Selesai:</span>
-                  <div>{selectedStudent.completed_at ? formatDateTime(selectedStudent.completed_at) : (selectedStudent.status === 'active' ? 'Sedang Mengerjakan' : '-')}</div>
-                </div>
-              </div>
-
-              {/* Extra Time Info if any */}
-              {selectedStudent.device_info?.extra_time_minutes > 0 && (
-                <div style={{
-                  padding: 'var(--space-3)',
-                  background: 'var(--accent-50)',
-                  borderRadius: 'var(--radius-lg)',
-                  border: '1px solid var(--accent-200)',
-                  fontSize: 'var(--text-xs)',
-                  color: 'var(--accent-800)',
-                }}>
-                  <Clock className="w-3.5 h-3.5 inline mr-1" /><strong>Kompensasi Waktu Ekstra:</strong> +{selectedStudent.device_info.extra_time_minutes} Menit telah diberikan pengawas (Alasan: {selectedStudent.device_info.extra_time_reason || '-'}).
-                </div>
-              )}
-
-              {/* Timeline of Violations */}
-              <div>
-                <div className={styles.drawerSectionTitle}>Log Kronologis Pelanggaran Siswa</div>
-                {(() => {
-                  const studentViolations = (sessionDetail?.violations || []).filter(
-                    v => v.student_session_id === selectedStudent.id
-                  );
-
-                  if (studentViolations.length === 0) {
-                    return (
-                      <div style={{ padding: 'var(--space-4)', background: 'var(--bg-primary)', borderRadius: 'var(--radius-md)', textAlign: 'center', fontSize: 'var(--text-xs)', color: 'var(--accent-700)' }}>
-                        <CheckCircle2 className="w-5 h-5 text-accent-500 inline mr-1.5" />
-                        Siswa ini tidak melakukan pelanggaran apapun selama ujian berlangsung.
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      {studentViolations
-                        .slice()
-                        .sort((a, b) => new Date(a.timestamp || a.created_at) - new Date(b.timestamp || b.created_at))
-                        .map((v, i) => (
-                          <div
-                            key={v.id || i}
-                            style={{
-                              padding: 'var(--space-2) var(--space-3)',
-                              borderRadius: 'var(--radius-md)',
-                              background: 'var(--bg-primary)',
-                              borderLeft: '3px solid var(--danger-500)',
-                              fontSize: 'var(--text-xs)',
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                            }}
-                          >
-                            <div>
-                              <div style={{ fontWeight: 700, color: 'var(--danger-700)' }}>
-                                #{i + 1} {VIOLATION_LABELS[v.type] || v.type}
-                              </div>
-                              <div style={{ color: 'var(--text-secondary)', fontSize: '11px' }}>
-                                {v.description || 'Keluar dari jendela ujian'}
-                              </div>
-                            </div>
-                            <div style={{ fontWeight: 600, color: 'var(--text-tertiary)', fontSize: '10px' }}>
-                              {v.timestamp ? formatTime(v.timestamp) : '-'}
-                            </div>
-                          </div>
-                        ))}
-                    </div>
-                  );
-                })()}
-              </div>
-
-              {/* Interventions / Reset Logs for this Student */}
-              <div>
-                <div className={styles.drawerSectionTitle}>Catatan Aksi Pengawas Terhadap Siswa</div>
-                {(() => {
-                  const studentResets = (sessionDetail?.reset_logs || []).filter(
-                    r => r.student_session_id === selectedStudent.id
-                  );
-
-                  if (studentResets.length === 0) {
-                    return (
-                      <div style={{ padding: 'var(--space-3)', background: 'var(--bg-primary)', borderRadius: 'var(--radius-md)', textAlign: 'center', fontSize: '11px', color: 'var(--text-tertiary)' }}>
-                        Belum ada catatan reset manual oleh pengawas.
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      {studentResets.map((r, i) => (
-                        <div
-                          key={r.id || i}
-                          style={{
-                            padding: 'var(--space-2) var(--space-3)',
-                            borderRadius: 'var(--radius-md)',
-                            background: 'var(--bg-primary)',
-                            borderLeft: '3px solid var(--primary-500)',
-                            fontSize: '11px',
-                          }}
-                        >
-                          <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                            {r.reason}
-                          </div>
-                          <div style={{ color: 'var(--text-tertiary)', fontSize: '10px' }}>
-                            Oleh: {r.teacher?.full_name || 'Pengawas'} • {r.created_at ? formatDateTime(r.created_at) : '-'}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  );
-                })()}
-              </div>
-            </div>
-
-            <div className={styles.drawerFooter}>
-              <button className="btn btn--primary" onClick={() => setSelectedStudent(null)}>
-                Tutup Pratinjau
-              </button>
-            </div>
-          </div>
-        </div>
+        <StudentDetailModal
+          student={selectedStudent}
+          violations={sessionDetail?.violations || []}
+          resetLogs={sessionDetail?.reset_logs || []}
+          onClose={() => setSelectedStudent(null)}
+        />
       )}
     </div>
   );

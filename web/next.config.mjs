@@ -1,5 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Hanya berlaku saat `npm run dev`: izinkan HP di Wi-Fi yang sama (alamat
+  // jaringan lokal 192.168.x.x / 10.x.x.x) memuat halaman dev + live-reload.
+  allowedDevOrigins: ['192.168.*.*', '10.*.*.*', '*.local'],
+
   // Mengizinkan Google Form di-embed via iframe
   async headers() {
     return [

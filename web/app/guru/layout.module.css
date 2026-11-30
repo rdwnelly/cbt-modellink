@@ -539,10 +539,74 @@
   }
 }
 
+/* ---- Kepadatan HP untuk SEMUA halaman guru & admin ----
+   Elemen anak langsung dari <main> (setelah header) adalah akar halaman.
+   Selektor `.mainContent > div` (spesifisitas 0,1,1) sengaja lebih kuat dari
+   kelas akar halaman (0,1,0), jadi tiap halaman otomatis ikut tanpa diubah satu-satu:
+   tepi 8px, dan jarak antar-bagian seragam 6px (sama dengan jarak antar-tile bento). */
+@media (max-width: 640px) {
+  .mainContent > :global(div) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-tight, 6px);
+    max-width: none;
+    padding: 8px 8px 4px;
+  }
+
+  .mainContent > :global(div) > :global(*) {
+    margin-top: 0;
+    margin-bottom: 0;
+    min-width: 0;
+  }
+
+  .mainContent {
+    padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px) + 8px);
+  }
+
+  .mobileHeader {
+    height: 50px;
+    padding: 0 10px;
+  }
+
+  .mobileHeaderLogo span {
+    font-size: var(--text-base);
+  }
+
+  .mobileNavItem {
+    height: 56px;
+    gap: 2px;
+  }
+
+  .mobileNavLabel {
+    font-size: 10.5px;
+  }
+}
+
 /* Very small screens */
 @media (max-width: 400px) {
   .mobileNavItem {
     padding: 6px 10px;
     min-width: 52px;
+  }
+}
+
+/* Cetak (mis. kartu ujian): hanya isi halaman, tanpa sidebar, header & navigasi bawah */
+@media print {
+  .sidebar,
+  .mobileHeader,
+  .mobileBottomNav {
+    display: none !important;
+  }
+
+  .dashboardLayout,
+  .mainContent {
+    margin-left: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    background: #fff !important;
+  }
+
+  .mainContent > :global(div) {
+    padding: 0 !important;
   }
 }

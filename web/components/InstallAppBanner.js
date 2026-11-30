@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import {
   Smartphone,
   Download,
@@ -55,85 +55,82 @@ function wasDismissedRecently() {
   }
 }
 
+// Tidak ada sumber eksternal yang perlu di-subscribe; hanya untuk membedakan server vs browser
+const subscribeNoop = () => () => {};
+
 export default function InstallAppBanner({
   isOpen,
   onClose,
   autoShow = true,
   showFloatingButton = true,
 }) {
-  const [mounted, setMounted] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-  const [isIOSDevice, setIsIOSDevice] = useState(false);
-  const [showPopup, setShowPopup] = useState(false);
+  // true hanya di browser setelah hidrasi (server & render pertama = false), tanpa setState di effect
+  const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
+  const [showPopup, setShowPopup] = useState(isOpen === true);
   const [showGuide, setShowGuide] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState(null);
-  const [isInstalled, setIsInstalled] = useState(false);
+  const [installedByEvent, setInstalledByEvent] = useState(false);
+
+  // Info perangkat dihitung saat render; aman dari selisih hidrasi karena hanya dibaca setelah mounted
+  const isMobile = mounted && isMobileDevice();
+  const isIOSDevice = mounted && isIOS();
+  const isInstalled = installedByEvent || (mounted && (isStandalone() || isInWebView()));
+
+  // Simpan onClose terbaru di ref: induk biasanya mengirim fungsi baru tiap render
+  // (mis. onClose={() => ...}), dan itu tidak boleh membuat listener dipasang ulang.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  // Mode terkendali: ikuti prop isOpen. Disesuaikan saat render, bukan di dalam effect.
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
+    if (typeof isOpen === 'boolean') {
+      setShowPopup(isOpen);
+      if (isOpen) setShowGuide(false);
+    }
+  }
 
   useEffect(() => {
-    setMounted(true);
-
-    if (isStandalone() || isInWebView()) {
-      setIsInstalled(true);
-    }
-
-    const mobile = isMobileDevice();
-    setIsMobile(mobile);
-    setIsIOSDevice(isIOS());
-
     // Tangkap event PWA beforeinstallprompt di Android Chrome / Desktop Chrome
     const handleBeforeInstallPrompt = (e) => {
       e.preventDefault();
       setDeferredPrompt(e);
     };
 
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-
     // Tangkap event saat aplikasi selesai di-install
     const handleAppInstalled = () => {
-      setIsInstalled(true);
+      setInstalledByEvent(true);
       setShowPopup(false);
       setDeferredPrompt(null);
-      if (onClose) onClose();
+      onCloseRef.current?.();
     };
-
-    window.addEventListener('appinstalled', handleAppInstalled);
 
     // Dengarkan custom event jika ada tombol eksternal yang memicu
     const handleExternalTrigger = () => {
       setShowPopup(true);
       setShowGuide(false);
     };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
     window.addEventListener('open-install-app-popup', handleExternalTrigger);
 
     // Munculkan popup otomatis di mobile jika autoShow aktif dan belum di-dismiss baru-baru ini
-    if (autoShow && mobile && !wasDismissedRecently() && !isStandalone() && !isInWebView()) {
-      const timer = setTimeout(() => {
-        setShowPopup(true);
-      }, 1200);
-      return () => {
-        clearTimeout(timer);
-        window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-        window.removeEventListener('appinstalled', handleAppInstalled);
-        window.removeEventListener('open-install-app-popup', handleExternalTrigger);
-      };
+    let timer;
+    if (autoShow && isMobileDevice() && !wasDismissedRecently() && !isStandalone() && !isInWebView()) {
+      timer = setTimeout(() => setShowPopup(true), 1200);
     }
 
     return () => {
+      clearTimeout(timer);
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('appinstalled', handleAppInstalled);
       window.removeEventListener('open-install-app-popup', handleExternalTrigger);
     };
-  }, [autoShow, onClose]);
-
-  // Sinkronisasi dengan props isOpen dari komponen induk jika disediakan
-  useEffect(() => {
-    if (typeof isOpen === 'boolean') {
-      setShowPopup(isOpen);
-      if (isOpen) {
-        setShowGuide(false);
-      }
-    }
-  }, [isOpen]);
+  }, [autoShow]);
 
   const handleInstallClick = async () => {
     if (deferredPrompt) {

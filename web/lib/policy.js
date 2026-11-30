@@ -8,6 +8,9 @@ export const DEFAULT_SESSION_POLICY = {
   late_entry_grace_minutes: 15,
   strict_roster: false,
   require_android: false,
+  // Mode Soal Aman: soal Google Form ditampilkan ulang oleh aplikasi (tanpa iframe) sehingga
+  // teks soal tidak bisa diseleksi/disalin/dicari, termasuk di iPhone. Bawaan aktif.
+  secure_form: true,
 };
 
 const BOOLEAN_KEYS = [
@@ -16,6 +19,7 @@ const BOOLEAN_KEYS = [
   'late_entry_allowed',
   'strict_roster',
   'require_android',
+  'secure_form',
 ];
 
 function clampInt(value, min, max, fallback) {

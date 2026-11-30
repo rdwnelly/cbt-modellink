@@ -880,3 +880,212 @@
     flex-shrink: 0;
   }
 }
+
+/* ---- HP: rapat & seragam dengan bento (jarak 6px) ---- */
+@media (max-width: 640px) {
+  .pageHeader {
+    gap: 8px;
+  }
+
+  .headerActions :global(.btn) {
+    min-height: 38px;
+  }
+
+  .controlsBar {
+    padding: 8px;
+    gap: 6px;
+    border-radius: var(--radius-md);
+  }
+
+  .controlsTop {
+    gap: 6px;
+  }
+
+  /* Dua pilihan filter berdampingan: hemat satu baris */
+  .filterControls {
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .filterControls > select {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+  }
+
+  .searchInput,
+  .selectInput {
+    padding-top: 7px;
+    padding-bottom: 7px;
+    font-size: var(--text-sm);
+  }
+
+  .selectInput {
+    padding-left: 8px;
+    padding-right: 4px;
+  }
+
+  .pillBtn {
+    padding: 4px 10px;
+    font-size: var(--text-xs);
+  }
+
+  .sessionGrid {
+    gap: var(--gap-tight, 6px);
+  }
+
+  .sessionCard {
+    border-radius: var(--radius-md);
+  }
+
+  .cardHeader {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .cardBody {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .codeBanner {
+    padding: 8px 10px;
+  }
+
+  .cardFooter {
+    padding: 8px 10px;
+  }
+
+  .bulkToolbar {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    width: calc(100vw - 16px);
+    padding: 8px;
+  }
+
+  .drawerHeader {
+    padding: 12px;
+  }
+
+  .drawerBody {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .participantCard {
+    padding: 8px 10px;
+  }
+}
+
+/* =========================================================
+   Gradasi warna per kartu sesi — warnanya mengikuti STATUS
+   hijau = sedang berlangsung, amber = draf, ungu = dijeda,
+   biru = selesai. Teks tetap gelap di atas rona terang.
+   ========================================================= */
+.sessionCard {
+  --sc-from: var(--neutral-200);
+  --sc-mid: var(--neutral-50);
+  --sc-accent: var(--neutral-500);
+  --sc-accent-2: var(--neutral-400);
+
+  border-color: color-mix(in srgb, var(--sc-accent) 28%, var(--border-default));
+  background:
+    radial-gradient(130% 70% at 100% 0%, color-mix(in srgb, var(--sc-accent-2) 22%, transparent) 0%, transparent 60%),
+    linear-gradient(160deg, var(--sc-from) 0%, var(--sc-mid) 45%, var(--bg-primary) 100%);
+}
+
+/* Pita gradasi di tepi atas kartu */
+.sessionCard::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--sc-accent), var(--sc-accent-2));
+  z-index: 1;
+}
+
+.sessionCard[data-status='active'] {
+  --sc-from: var(--success-100);
+  --sc-mid: var(--success-50);
+  --sc-accent: var(--success-600);
+  --sc-accent-2: var(--accent-500);
+}
+
+.sessionCard[data-status='draft'] {
+  --sc-from: var(--warning-100);
+  --sc-mid: var(--warning-50);
+  --sc-accent: var(--warning-600);
+  --sc-accent-2: #f97316;
+}
+
+.sessionCard[data-status='paused'] {
+  --sc-from: #ede9fe;
+  --sc-mid: #f5f3ff;
+  --sc-accent: #7c3aed;
+  --sc-accent-2: #db2777;
+}
+
+.sessionCard[data-status='ended'] {
+  --sc-from: var(--primary-100);
+  --sc-mid: var(--primary-50);
+  --sc-accent: var(--primary-600);
+  --sc-accent-2: var(--accent-500);
+}
+
+.sessionCard:hover {
+  border-color: var(--sc-accent);
+}
+
+/* Bagian dalam transparan agar gradasi kartu terlihat utuh */
+.cardHeader,
+.cardFooter {
+  background: transparent;
+}
+
+.cardHeader {
+  border-bottom-color: color-mix(in srgb, var(--sc-accent) 18%, transparent);
+}
+
+.cardFooter {
+  border-top-color: color-mix(in srgb, var(--sc-accent) 18%, transparent);
+  background: color-mix(in srgb, var(--bg-primary) 55%, transparent);
+}
+
+/* Kode ujian tetap di atas putih agar mudah dibaca & disalin */
+.codeBanner {
+  background: color-mix(in srgb, var(--bg-primary) 88%, transparent);
+  border-color: color-mix(in srgb, var(--sc-accent) 25%, var(--border-default));
+}
+
+/* Header seragam di HP: tombol aksi mengisi baris penuh, tombol ikon tetap ringkas */
+@media (max-width: 640px) {
+  .headerActions {
+    width: 100%;
+  }
+
+  .headerActions > * {
+    flex: 1 1 auto;
+  }
+
+  .headerActions > :global(.btn--icon) {
+    flex: 0 0 auto;
+  }
+}
+
+/* Kartu peserta di laci kini tombol yang membuka popup detail */
+button.participantCard {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+button.participantCard:hover {
+  border-color: var(--primary-300);
+  background: linear-gradient(90deg, var(--primary-50), var(--bg-primary));
+}
+
+button.participantCard:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

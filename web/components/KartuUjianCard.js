@@ -1,59 +1,38 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import TutWuriLogo from './logos/TutWuriLogo';
 import MadrasahLogo from './logos/MadrasahLogo';
 import SignatureSVG from './SignatureSVG';
+import styles from './KartuUjianCard.module.css';
+
+// Ukuran kotak pas foto (dalam cm) per pilihan di desain kartu
+const PHOTO_SIZES = {
+  '2x3': { w: 2, h: 3 },
+  '3x4': { w: 3, h: 4 },
+};
 
 /**
- * KartuUjianCard
- * Komponen kartu peserta ujian resmi dengan desain yang persis sesuai gambar contoh:
- * - Kop Lembaga dengan logo ganda (Tut Wuri Handayani & Madrasah/Kemenag)
- * - Garis pembatas kop ganda (double line)
- * - Judul jenis ujian (contoh: UJIAN SEMESTER GANJIL)
- * - Biodata Peserta: Nama, Kelas, Nomor Ujian, Ruang (titik dua sejajar rata)
- * - Blok Catatan "NB : KARTU UJIAN WAJIB DIBAWA SELAMA UJIAN BERLANGSUNG!!!"
- * - Blok Pengesahan Kepala Madrasah/Sekolah dengan tanda tangan biru persis seperti foto
+ * Kartu Peserta Ujian resmi — ukuran baku cetak.
+ *
+ * Kartu berukuran 90 × 86 mm di petak 95 × 92,2 mm; 6 petak per A4 (2 × 3)
+ * dengan batas aman 10 mm di setiap sisi kertas. Di layar kartu menyesuaikan
+ * lebar wadahnya, tetapi proporsi dan isinya sama persis dengan hasil cetak.
+ *
+ * Isi (atas → bawah): kop dengan logo ganda + garis ganda, nama ujian, biodata
+ * (Nama, Kelas, Nomor Ujian, Ruang), lalu di paling bawah kotak pas foto berukuran
+ * asli (2 × 3 / 3 × 4 cm) di kiri dan pengesahan + tanda tangan di kanan.
  */
-export default function KartuUjianCard({
-  student = {
-    full_name: 'Ahmad Fauzi',
-    class_name: 'IX-A',
-    nis: '09-001-023-4',
-    room: 'Ruang 01',
-    exam_number: '09-001-023-4',
-  },
-  config = {
-    schoolName: 'SMK MODELLINK KABUPATEN SORONG',
-    cardTitle: 'KARTU PESERTA UJIAN',
-    academicYear: 'TAHUN PELAJARAN 2026/2027',
-    examType: 'UJIAN SEMESTER GANJIL',
-    noticeText: 'NB : KARTU UJIAN\nWAJIB DIBAWA\nSELAMA UJIAN\nBERLANGSUNG!!!',
-    signerRole: 'Kepala Sekolah',
-    signerCityDate: 'Kabupaten Sorong',
-    signerName: 'Maskuri',
-    signatureMode: 'blue_ink', // 'blue_ink' | 'blank' | 'custom'
-    customSignatureUrl: '',
-    leftLogoType: 'tutwuri', // 'tutwuri' | 'madrasah' | 'custom' | 'none'
-    rightLogoType: 'tutwuri', // 'madrasah' | 'tutwuri' | 'custom' | 'none'
-    customLeftLogoUrl: '',
-    customRightLogoUrl: '',
-    showQrCode: false,
-    examCode: '',
-  },
-  scale = 1,
-  className = '',
-}) {
+export default function KartuUjianCard({ student = {}, config = {}, className = '' }) {
   const {
     schoolName = 'SMK MODELLINK KABUPATEN SORONG',
     cardTitle = 'KARTU PESERTA UJIAN',
     academicYear = 'TAHUN PELAJARAN 2026/2027',
     examType = 'UJIAN SEMESTER GANJIL',
-    noticeText = 'NB : KARTU UJIAN\nWAJIB DIBAWA\nSELAMA UJIAN\nBERLANGSUNG!!!',
     signerRole = 'Kepala Sekolah',
-    signerCityDate = 'Kabupaten Sorong',
-    signerName = 'Maskuri',
+    signerCityDate = '',
+    signerName = '',
     signatureMode = 'blue_ink',
     customSignatureUrl = '',
     leftLogoType = 'tutwuri',
@@ -61,331 +40,124 @@ export default function KartuUjianCard({
     customLeftLogoUrl = '',
     customRightLogoUrl = '',
     showQrCode = false,
+    examCode = '',
+    photoSize = '2x3',
   } = config || {};
+  const photo = PHOTO_SIZES[photoSize] || null;
 
   const studentName = student.full_name || student.student_name || 'Nama Peserta';
   const studentClass = student.class_name || student.student_class || '-';
   const examNumber = student.exam_number || student.nis || student.student_nis || '-';
   const roomNumber = student.room || 'Ruang 01';
 
-  // Dynamic QR Code generation for instant auto-login
+  // QR berisi tautan masuk ujian yang sudah terisi (kode, nomor, nama, kelas)
   const [qrDataUrl, setQrDataUrl] = useState('');
-
   useEffect(() => {
     if (!showQrCode) return;
-    try {
-      const params = new URLSearchParams();
-      if (config?.examCode) params.append('code', config.examCode);
-      if (examNumber && examNumber !== '-') params.append('nomorUjian', examNumber);
-      if (studentName && studentName !== 'Nama Peserta') params.append('nama', studentName);
-      if (studentClass && studentClass !== '-') params.append('kelas', studentClass);
+    const params = new URLSearchParams();
+    if (examCode) params.append('code', examCode);
+    if (examNumber && examNumber !== '-') params.append('nomorUjian', examNumber);
+    if (studentName && studentName !== 'Nama Peserta') params.append('nama', studentName);
+    if (studentClass && studentClass !== '-') params.append('kelas', studentClass);
+    const query = params.toString();
+    QRCode.toDataURL(query ? `/masuk-ujian?${query}` : '/masuk-ujian', {
+      width: 160,
+      margin: 0,
+      color: { dark: '#000000', light: '#ffffff' },
+    })
+      .then(setQrDataUrl)
+      .catch((err) => console.warn('QR generate error:', err));
+  }, [showQrCode, examCode, examNumber, studentName, studentClass]);
 
-      const queryStr = params.toString();
-      // QR contains relative path or full URL for entry
-      const payload = queryStr ? `/masuk-ujian?${queryStr}` : '/masuk-ujian';
-
-      QRCode.toDataURL(payload, {
-        width: 100,
-        margin: 1,
-        color: { dark: '#000000', light: '#ffffff' },
-      })
-        .then((url) => setQrDataUrl(url))
-        .catch((err) => console.warn('QR generate error:', err));
-    } catch (e) {
-      console.warn('QR creation exception:', e);
+  const renderLogo = (type, customUrl, fallback) => {
+    if (type === 'none') return null;
+    if (type === 'custom' && customUrl) {
+      // Logo kustom berupa data URL / URL bebas; next/image tidak mendukung sumber ini
+      // eslint-disable-next-line @next/next/no-img-element
+      return <img src={customUrl} alt="" />;
     }
-  }, [showQrCode, config?.examCode, examNumber, studentName, studentClass]);
-
-  // Render Logo Kiri
-  const renderLeftLogo = () => {
-    if (leftLogoType === 'none') return <div style={{ width: '56px', height: '56px' }} />;
-    if (leftLogoType === 'custom' && customLeftLogoUrl) {
-      return (
-        // Data URL / URL logo kustom untuk cetak; next/image tidak mendukung sumber ini tanpa konfigurasi
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={customLeftLogoUrl}
-          alt="Logo Sekolah Kiri"
-          style={{ width: '56px', height: '56px', objectFit: 'contain' }}
-        />
-      );
-    }
-    if (leftLogoType === 'madrasah') {
-      return <MadrasahLogo size={56} />;
-    }
-    return <TutWuriLogo size={56} />;
-  };
-
-  // Render Logo Kanan
-  const renderRightLogo = () => {
-    if (rightLogoType === 'none') return <div style={{ width: '56px', height: '56px' }} />;
-    if (rightLogoType === 'custom' && customRightLogoUrl) {
-      return (
-        // Data URL / URL logo kustom untuk cetak; next/image tidak mendukung sumber ini tanpa konfigurasi
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={customRightLogoUrl}
-          alt="Logo Sekolah Kanan"
-          style={{ width: '56px', height: '56px', objectFit: 'contain' }}
-        />
-      );
-    }
-    if (rightLogoType === 'tutwuri') {
-      return <TutWuriLogo size={56} />;
-    }
-    return <MadrasahLogo size={56} />;
+    const kind = type === 'madrasah' || type === 'tutwuri' ? type : fallback;
+    return kind === 'madrasah' ? <MadrasahLogo size={56} /> : <TutWuriLogo size={56} />;
   };
 
   return (
-    <div
-      className={`cbt-kartu-ujian ${className}`}
-      style={{
-        boxSizing: 'border-box',
-        width: '100%',
-        maxWidth: '460px',
-        border: '2px solid #000000',
-        backgroundColor: '#ffffff',
-        color: '#000000',
-        fontFamily: "'Times New Roman', Times, 'Liberation Serif', serif",
-        padding: '10px 14px 12px 14px',
-        position: 'relative',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        userSelect: 'none',
-        transform: scale !== 1 ? `scale(${scale})` : undefined,
-        transformOrigin: 'top left',
-      }}
-    >
-      {/* 1. KOP KARTU */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          borderBottom: '3.5px double #000000',
-          paddingBottom: '8px',
-          gap: '8px',
-        }}
-      >
-        {/* Logo Kiri */}
-        <div style={{ flexShrink: 0, width: '56px', display: 'flex', justifyContent: 'center' }}>
-          {renderLeftLogo()}
+    <div className={`cbt-kartu-ujian ${styles.root} ${className}`}>
+      <div className={styles.card}>
+        {/* 1. Kop */}
+        <div className={styles.kop}>
+          <div className={styles.logo}>{renderLogo(leftLogoType, customLeftLogoUrl, 'tutwuri')}</div>
+          <div className={styles.kopText}>
+            <div className={styles.school}>{schoolName}</div>
+            <div className={styles.cardTitle}>{cardTitle}</div>
+            <div className={styles.year}>{academicYear}</div>
+          </div>
+          <div className={styles.logo}>{renderLogo(rightLogoType, customRightLogoUrl, 'madrasah')}</div>
         </div>
 
-        {/* Teks Kop Tengah */}
-        <div style={{ flex: 1, textAlign: 'center', padding: '0 4px' }}>
-          <div
-            style={{
-              fontSize: '15px',
-              fontWeight: 800,
-              letterSpacing: '0.4px',
-              lineHeight: 1.25,
-              textTransform: 'uppercase',
-            }}
-          >
-            {schoolName}
-          </div>
-          <div
-            style={{
-              fontSize: '14px',
-              fontWeight: 800,
-              letterSpacing: '0.4px',
-              lineHeight: 1.25,
-              textTransform: 'uppercase',
-              marginTop: '2px',
-            }}
-          >
-            {cardTitle}
-          </div>
-          <div
-            style={{
-              fontSize: '13px',
-              fontWeight: 800,
-              letterSpacing: '0.3px',
-              lineHeight: 1.25,
-              textTransform: 'uppercase',
-              marginTop: '2px',
-            }}
-          >
-            {academicYear}
-          </div>
+        {/* 2. Nama ujian */}
+        <div className={styles.examType}>{examType}</div>
+
+        {/* 3. Biodata (lebar penuh) */}
+        <div className={styles.bio}>
+          <span className={styles.bioLabel}>Nama</span>
+          <span className={styles.bioColon}>:</span>
+          <span className={`${styles.bioValue} ${styles.bioName}`}>{studentName}</span>
+
+          <span className={styles.bioLabel}>Kelas</span>
+          <span className={styles.bioColon}>:</span>
+          <span className={styles.bioValue}>{studentClass}</span>
+
+          <span className={styles.bioLabel}>Nomor Ujian</span>
+          <span className={styles.bioColon}>:</span>
+          <span className={`${styles.bioValue} ${styles.examNumber}`}>{examNumber}</span>
+
+          <span className={styles.bioLabel}>Ruang</span>
+          <span className={styles.bioColon}>:</span>
+          <span className={styles.bioValue}>{roomNumber}</span>
         </div>
 
-        {/* Logo Kanan */}
-        <div style={{ flexShrink: 0, width: '56px', display: 'flex', justifyContent: 'center' }}>
-          {renderRightLogo()}
-        </div>
-      </div>
-
-      {/* 2. SUB-JUDUL UJIAN */}
-      <div
-        style={{
-          textAlign: 'center',
-          fontSize: '13.5px',
-          fontWeight: 800,
-          letterSpacing: '0.6px',
-          textTransform: 'uppercase',
-          marginTop: '7px',
-          marginBottom: '8px',
-        }}
-      >
-        {examType}
-      </div>
-
-      {/* 3. BIODATA PESERTA UJIAN */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '95px 14px 1fr',
-          rowGap: '3px',
-          fontSize: '14px',
-          lineHeight: 1.45,
-          marginBottom: '10px',
-        }}
-      >
-        <span style={{ fontWeight: 600 }}>Nama</span>
-        <span style={{ textAlign: 'center' }}>:</span>
-        <span style={{ fontWeight: 600, wordBreak: 'break-word' }}>{studentName}</span>
-
-        <span style={{ fontWeight: 600 }}>Kelas</span>
-        <span style={{ textAlign: 'center' }}>:</span>
-        <span>{studentClass}</span>
-
-        <span style={{ fontWeight: 600 }}>Nomor Ujian</span>
-        <span style={{ textAlign: 'center' }}>:</span>
-        <span style={{ fontFamily: 'monospace, serif', fontWeight: 600, letterSpacing: '0.5px' }}>
-          {examNumber}
-        </span>
-
-        <span style={{ fontWeight: 600 }}>Ruang</span>
-        <span style={{ textAlign: 'center' }}>:</span>
-        <span>{roomNumber}</span>
-      </div>
-
-      {/* 4. BLOK BAWAH: NB KIRI & TANDA TANGAN KANAN */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          marginTop: 'auto',
-          paddingTop: '2px',
-        }}
-      >
-        {/* Kolom Kiri: Catatan NB */}
-        <div style={{ maxWidth: '170px' }}>
-          <div
-            style={{
-              fontSize: '11px',
-              fontWeight: 800,
-              lineHeight: 1.25,
-              whiteSpace: 'pre-line',
-              textTransform: 'uppercase',
-            }}
-          >
-            {noticeText}
-          </div>
-
-          {/* Opsional: QR Code Cepat jika diaktifkan */}
-          {showQrCode && (
-            <div style={{ marginTop: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-              <div
-                style={{
-                  border: '1px solid #000',
-                  padding: '2px',
-                  display: 'inline-block',
-                  background: '#fff',
-                }}
-              >
-                {qrDataUrl ? (
-                  // Data URL / URL logo kustom untuk cetak; next/image tidak mendukung sumber ini tanpa konfigurasi
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={qrDataUrl}
-                    alt="QR Masuk Ujian"
-                    style={{ width: '42px', height: '42px', display: 'block' }}
-                  />
-                ) : (
-                  /* QR Code Fallback */
-                  <svg width="42" height="42" viewBox="0 0 40 40" fill="#000">
-                    <rect x="2" y="2" width="10" height="10" fill="#000" />
-                    <rect x="4" y="4" width="6" height="6" fill="#fff" />
-                    <rect x="6" y="6" width="2" height="2" fill="#000" />
-
-                    <rect x="28" y="2" width="10" height="10" fill="#000" />
-                    <rect x="30" y="4" width="6" height="6" fill="#fff" />
-                    <rect x="32" y="6" width="2" height="2" fill="#000" />
-
-                    <rect x="2" y="28" width="10" height="10" fill="#000" />
-                    <rect x="4" y="30" width="6" height="6" fill="#fff" />
-                    <rect x="6" y="32" width="2" height="2" fill="#000" />
-
-                    <rect x="16" y="6" width="4" height="4" fill="#000" />
-                    <rect x="18" y="16" width="6" height="4" fill="#000" />
-                    <rect x="16" y="26" width="4" height="6" fill="#000" />
-                    <rect x="26" y="18" width="6" height="6" fill="#000" />
-                    <rect x="28" y="30" width="4" height="4" fill="#000" />
-                  </svg>
-                )}
-              </div>
-              <span style={{ fontSize: '7.5px', fontWeight: 700, lineHeight: 1.15 }}>
-                Scan Masuk<br />Ujian Otomatis
+        {/* 4. Paling bawah: pas foto (kiri), QR opsional, pengesahan (kanan) */}
+        <div className={styles.footRow}>
+          {photo && (
+            <div
+              className={`${styles.photo} ${photoSize === '3x4' ? styles.photo3x4 : ''}`}
+              aria-label={`Kotak pas foto ${photo.w} × ${photo.h} cm`}
+            >
+              <span className={styles.photoLabel}>Tempel<br />Pas Foto</span>
+              <span className={styles.photoSize}>
+                {photo.w}×{photo.h}
               </span>
+              <span className={styles.photoUnit}>cm</span>
+              <span className={styles.dimW}>← {photo.w} cm →</span>
+              <span className={styles.dimH}>← {photo.h} cm →</span>
             </div>
           )}
-        </div>
 
-        {/* Kolom Kanan: Pengesahan & Tanda Tangan */}
-        <div
-          style={{
-            minWidth: '175px',
-            textAlign: 'center',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-          }}
-        >
-          <div style={{ fontSize: '13px', fontWeight: 600 }}>{signerRole}</div>
-          <div style={{ fontSize: '12.5px', marginTop: '1px', marginBottom: '2px' }}>
-            {signerCityDate}
-          </div>
+          {showQrCode && (
+            <div className={styles.qr}>
+              {qrDataUrl ? (
+                // QR berupa data URL hasil pustaka qrcode
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={qrDataUrl} alt="QR masuk ujian" />
+              ) : (
+                <svg viewBox="0 0 10 10" aria-hidden="true" />
+              )}
+              <span className={styles.qrCaption}>Pindai untuk masuk</span>
+            </div>
+          )}
 
-          {/* Area Tanda Tangan */}
-          <div
-            style={{
-              height: '46px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '1px 0',
-            }}
-          >
-            {signatureMode === 'blue_ink' && <SignatureSVG width={105} height={44} />}
-            {signatureMode === 'custom' && customSignatureUrl && (
-              // Data URL / URL logo kustom untuk cetak; next/image tidak mendukung sumber ini tanpa konfigurasi
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={customSignatureUrl}
-                alt="Tanda Tangan"
-                style={{ maxHeight: '44px', maxWidth: '110px', objectFit: 'contain' }}
-              />
-            )}
-            {signatureMode === 'blank' && (
-              <div style={{ height: '44px', width: '100px' }} />
-            )}
-          </div>
-
-          {/* Nama Penandatangan */}
-          <div
-            style={{
-              fontSize: '13px',
-              fontWeight: 700,
-              marginTop: '1px',
-              lineHeight: 1.2,
-            }}
-          >
-            {signerName}
+          <div className={styles.sign}>
+            <div className={styles.signRole}>{signerRole}</div>
+            {signerCityDate && <div className={styles.signDate}>{signerCityDate}</div>}
+            <div className={styles.signArea}>
+              {signatureMode === 'blue_ink' && <SignatureSVG width={105} height={44} />}
+              {signatureMode === 'custom' && customSignatureUrl && (
+                // Tanda tangan kustom berupa data URL / URL bebas
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={customSignatureUrl} alt="Tanda tangan" />
+              )}
+            </div>
+            <div className={styles.signName}>{signerName || '\u00A0'}</div>
           </div>
         </div>
       </div>

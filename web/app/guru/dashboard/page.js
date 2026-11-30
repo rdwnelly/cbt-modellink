@@ -12,6 +12,7 @@ import { playProctorNoticeChime } from '@/lib/audio';
 import QRCodeModal from '@/components/QRCodeModal';
 import ViolationIcon from '@/components/ViolationIcon';
 import DeviceIcon from '@/components/DeviceIcon';
+import StudentDetailModal from '@/components/StudentDetailModal';
 import {
   Copy,
   QrCode,
@@ -28,7 +29,6 @@ import {
   LogOut,
   ClipboardCopy,
   CheckCircle2,
-  MousePointerClick,
   Volume2,
   VolumeX,
   X,
@@ -61,6 +61,8 @@ export default function DashboardPage() {
   const [students, setStudents] = useState([]);
   const [violations, setViolations] = useState([]);
   const [selectedStudent, setSelectedStudent] = useState(null);
+  // Popup detail siswa terbuka (dipisah dari selectedStudent agar modal Token/Reset tetap tahu siswanya)
+  const [detailOpen, setDetailOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [toasts, setToasts] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -598,7 +600,7 @@ export default function DashboardPage() {
         <div className={styles.headerLeft}>
           <h1 className={styles.headerTitle}>Live Dashboard</h1>
           {activeSession && (
-            <div className={styles.headerSession}>
+            <div className={styles.headerSession} data-status={activeSession.status}>
               <span className={`badge badge--${activeSession.status}`}>
                 <span className="badge__dot"></span>
                 {activeSession.status === 'active' ? 'Aktif' :
@@ -912,7 +914,20 @@ export default function DashboardPage() {
                   <div
                     key={student.id}
                     className={`${styles.studentCard} ${isRowActive ? styles.studentCardSelected : ''} ${student.status === 'locked' ? styles.studentCardLocked : ''} ${isSelected ? 'ring-2 ring-sky-500 bg-sky-50/50' : ''}`}
-                    onClick={() => setSelectedStudent(student)}
+                    onClick={() => {
+                      setSelectedStudent(student);
+                      setDetailOpen(true);
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        setSelectedStudent(student);
+                        setDetailOpen(true);
+                      }
+                    }}
+                    aria-label={`Lihat detail ${student.student_name}`}
                   >
                     {/* Checkbox Multi-Select */}
                     <div
@@ -1036,162 +1051,53 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* Detail Panel */}
-        <div className={styles.detailPanel}>
-          {selectedStudent ? (
-            <>
-              <div className={styles.panelHeader}>
-                <h2 className={styles.panelTitle}>Detail Siswa</h2>
-                <div className={styles.panelActions}>
-                  {/* Extra time button for selected student */}
-                  <button
-                    className="btn btn--secondary btn--sm inline-flex items-center gap-1"
-                    onClick={() => {
-                      setExtraTimeTargetStudent(selectedStudent);
-                      setExtraMinutesInput(10);
-                      setShowExtraTimeModal(true);
-                    }}
-                    title="Beri tambahan waktu kompensasi khusus siswa ini"
-                  >
-                    <Clock className="w-3.5 h-3.5 text-amber-600" />
-                    <span>+ Waktu</span>
-                  </button>
-
-                  <button
-                    className="btn btn--warning btn--sm inline-flex items-center gap-1"
-                    onClick={() => setShowResetModal(true)}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Reset</span>
-                  </button>
-                  <button
-                    className="btn btn--ghost btn--sm inline-flex items-center gap-1"
-                    onClick={() => {
-                      setSelectedStudent(selectedStudent);
-                      setShowTokenModal(true);
-                    }}
-                  >
-                    <Key className="w-3.5 h-3.5" />
-                    <span>Token</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className={styles.detailInfo}>
-                <div className={styles.detailRow}>
-                  <span className={styles.detailLabel}>Nama</span>
-                  <span className={styles.detailValue}>{selectedStudent.student_name}</span>
-                </div>
-                <div className={styles.detailRow}>
-                  <span className={styles.detailLabel}>Kelas</span>
-                  <span className={styles.detailValue}>{selectedStudent.student_class}</span>
-                </div>
-                {selectedStudent.student_nis && (
-                  <div className={styles.detailRow}>
-                    <span className={styles.detailLabel}>NIS</span>
-                    <span className={styles.detailValue}>{selectedStudent.student_nis}</span>
-                  </div>
-                )}
-                <div className={styles.detailRow}>
-                  <span className={styles.detailLabel}>Status</span>
-                  <span className={`badge badge--${displayStatus(selectedStudent, now)}`}>
-                    <span className="badge__dot"></span>
-                    {STUDENT_STATUS_LABELS[displayStatus(selectedStudent, now)]}
-                  </span>
-                </div>
-
-                {/* Kompensasi Waktu Row */}
-                <div className={styles.detailRow}>
-                  <span className={styles.detailLabel}>Kompensasi Waktu</span>
-                  <span className={styles.detailValue}>
-                    {parseInt(selectedStudent.device_info?.extra_time_minutes, 10) > 0 ? (
-                      <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-flex items-center gap-1">
-                        <Clock className="w-3 h-3 text-emerald-600" />
-                        <span>+{selectedStudent.device_info.extra_time_minutes} Menit</span>
-                      </span>
-                    ) : (
-                      <span className="text-slate-400">0 Menit</span>
-                    )}
-                  </span>
-                </div>
-
-                <div className={styles.detailRow}>
-                  <span className={styles.detailLabel}>Perangkat</span>
-                  <span className={styles.detailValue}>
-                    <span className="inline-flex items-center gap-1.5">
-                      <DeviceIcon type={selectedStudent.device_type} className="w-4 h-4 text-slate-500" />
-                      <span>
-                        {selectedStudent.device_type === 'android' ? 'Android' :
-                         selectedStudent.device_type === 'ios' ? 'iOS' : 'Web Browser'}
-                      </span>
-                    </span>
-                  </span>
-                </div>
-                <div className={styles.detailRow}>
-                  <span className={styles.detailLabel}>Pelanggaran</span>
-                  <span className={`${styles.detailValue} ${selectedStudent.violation_count > 0 ? styles.detailDanger : ''}`}>
-                    {selectedStudent.violation_count} kali
-                  </span>
-                </div>
-                <div className={styles.detailRow}>
-                  <span className={styles.detailLabel}>Bergabung</span>
-                  <span className={styles.detailValue}>{formatRelativeTime(selectedStudent.joined_at)}</span>
-                </div>
-                <div className={styles.detailRow}>
-                  <span className={styles.detailLabel}>Terakhir Terlihat</span>
-                  <span className={styles.detailValue}>{formatRelativeTime(selectedStudent.last_seen_at)}</span>
-                </div>
-              </div>
-
-              {/* Violation Timeline */}
-              <div className={styles.violationSection}>
-                <h3 className={styles.violationTitle}>Riwayat Pelanggaran</h3>
-                <div className={styles.violationTimeline}>
-                  {violations
-                    .filter(v => v.student_session_id === selectedStudent.id)
-                    .map(v => (
-                      <div key={v.id} className={styles.violationItem}>
-                        <div className={styles.violationIcon}>
-                          <ViolationIcon type={v.type} className="w-4 h-4 text-amber-500" />
-                        </div>
-                        <div className={styles.violationContent}>
-                          <span className={styles.violationType}>
-                            {VIOLATION_LABELS[v.type] || v.type}
-                          </span>
-                          <span className={styles.violationTime}>
-                            {formatTime(v.timestamp)}
-                          </span>
-                          {v.description && (
-                            <span className={styles.violationDesc}>{v.description}</span>
-                          )}
-                        </div>
-                      </div>
-                    ))
-                  }
-                  {violations.filter(v => v.student_session_id === selectedStudent.id).length === 0 && (
-                    <div className={styles.noViolations}>
-                      <span className="inline-flex items-center gap-1.5">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                        <span>Tidak ada pelanggaran</span>
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </>
-          ) : (
-            <div className="empty-state">
-              <div className="empty-state__icon">
-                <MousePointerClick className="w-12 h-12 text-slate-300 mx-auto mb-2" />
-              </div>
-              <div className="empty-state__title">Pilih Siswa</div>
-              <div className="empty-state__description">
-                Klik pada siswa di daftar untuk melihat detail dan riwayat pelanggaran.
-              </div>
-            </div>
-          )}
-        </div>
       </div>
+
+      {/* Popup detail siswa — muncul setiap kali peserta di daftar diklik */}
+      {detailOpen && selectedStudent && (
+        <StudentDetailModal
+          student={selectedStudent}
+          statusKey={displayStatus(selectedStudent, now)}
+          violations={violations}
+          onClose={() => {
+            setDetailOpen(false);
+            setSelectedStudent(null);
+          }}
+          actions={
+            <>
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm inline-flex items-center gap-1"
+                onClick={() => {
+                  setExtraTimeTargetStudent(selectedStudent);
+                  setExtraMinutesInput(10);
+                  setShowExtraTimeModal(true);
+                }}
+                title="Beri tambahan waktu kompensasi khusus siswa ini"
+              >
+                <Clock className="w-3.5 h-3.5 text-amber-600" />
+                <span>+ Waktu</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn--warning btn--sm inline-flex items-center gap-1"
+                onClick={() => setShowResetModal(true)}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm inline-flex items-center gap-1"
+                onClick={() => setShowTokenModal(true)}
+              >
+                <Key className="w-3.5 h-3.5" />
+                <span>Token</span>
+              </button>
+            </>
+          }
+        />
+      )}
 
       {/* Modal: Tambah Kompensasi Waktu (Individual / Kelompok) */}
       {showExtraTimeModal && (

@@ -10,6 +10,7 @@ import {
   copyToClipboard,
 } from '@/lib/utils';
 import QRCodeModal from '@/components/QRCodeModal';
+import StudentDetailModal from '@/components/StudentDetailModal';
 import { buildAppsScript, SESSION_QUESTION_TITLE } from '@/lib/googleForm';
 import {
   Plus,
@@ -58,6 +59,7 @@ function policyToForm(policy = {}) {
     lateEntryGraceMinutes: policy.late_entry_grace_minutes ?? 15,
     strictRoster: policy.strict_roster ?? false,
     requireAndroid: policy.require_android ?? false,
+    secureForm: policy.secure_form ?? true,
   };
 }
 
@@ -70,6 +72,7 @@ function formToPolicy(formData) {
     late_entry_grace_minutes: Math.max(0, Math.min(240, parseInt(formData.lateEntryGraceMinutes, 10) || 0)),
     strict_roster: formData.strictRoster,
     require_android: formData.requireAndroid,
+    secure_form: formData.secureForm,
   };
 }
 
@@ -256,6 +259,13 @@ function SecurityPolicyFields({ formData, setFormData }) {
         <input type="checkbox" checked={formData.requireAndroid} onChange={toggle('requireAndroid')} />
         <span>Wajib memakai aplikasi Android CBT (tolak masuk dari browser)</span>
       </label>
+      <label style={policyLabelStyle}>
+        <input type="checkbox" checked={formData.secureForm ?? true} onChange={toggle('secureForm')} />
+        <span>
+          Mode Soal Aman: soal ditampilkan langsung oleh aplikasi sehingga tidak bisa diseleksi, disalin, atau
+          dicari (termasuk di iPhone). Form yang wajib login Google / unggah file otomatis memakai tampilan biasa.
+        </span>
+      </label>
     </div>
   );
 }
@@ -283,6 +293,8 @@ export default function SesiPage() {
   const [shareSession, setShareSession] = useState(null);
 
   const [viewingParticipants, setViewingParticipants] = useState(null);
+  // Peserta yang detailnya sedang ditampilkan sebagai popup (dari daftar peserta)
+  const [detailStudent, setDetailStudent] = useState(null);
 
   const [deleteConfirm, setDeleteConfirm] = useState(null); // { type: 'single'|'bulk', id?: string }
 
@@ -954,6 +966,7 @@ Selamat mengerjakan & junjung tinggi kejujuran! 🚀`;
             return (
               <div
                 key={session.id}
+                data-status={session.status}
                 className={`${styles.sessionCard} ${isSelected ? styles.cardSelected : ''}`}
               >
                 {/* Header */}
@@ -1647,7 +1660,13 @@ Selamat mengerjakan & junjung tinggi kejujuran! 🚀`;
                 </div>
               ) : (
                 viewingParticipants.student_sessions.map((st, idx) => (
-                  <div key={st.id || idx} className={styles.participantCard}>
+                  <button
+                    type="button"
+                    key={st.id || idx}
+                    className={`${styles.participantCard} is-clickable`}
+                    onClick={() => setDetailStudent(st)}
+                    aria-label={`Lihat detail ${st.student_name}`}
+                  >
                     <div className={styles.partInfo}>
                       <span className={styles.partName}>{st.student_name}</span>
                       <span className={styles.partMeta}>
@@ -1668,7 +1687,7 @@ Selamat mengerjakan & junjung tinggi kejujuran! 🚀`;
                         </span>
                       )}
                     </div>
-                  </div>
+                  </button>
                 ))
               )}
             </div>
@@ -1693,6 +1712,16 @@ Selamat mengerjakan & junjung tinggi kejujuran! 🚀`;
             </div>
           </div>
         </div>
+      )}
+
+      {/* Popup detail peserta (di atas laci daftar peserta) */}
+      {detailStudent && viewingParticipants?.student_sessions?.some((x) => x.id === detailStudent.id) && (
+        <StudentDetailModal
+          student={detailStudent}
+          sessionId={viewingParticipants.id}
+          zIndex={1100}
+          onClose={() => setDetailStudent(null)}
+        />
       )}
 
       {/* =========================================================================

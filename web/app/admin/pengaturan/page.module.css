@@ -998,3 +998,63 @@
     min-width: 0;
   }
 }
+
+/* ---- HP: rapat & seragam dengan bento (jarak 6px) ---- */
+@media (max-width: 640px) {
+  .pageHeader {
+    gap: 8px;
+  }
+
+  /* Tombol header berbagi baris, tidak menyisakan sel kosong */
+  .headerActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .headerActions > * {
+    flex: 1 1 auto;
+  }
+
+  .tabNav {
+    padding: 3px;
+  }
+
+  .tabBtn {
+    padding: 7px 10px;
+  }
+
+  .twoColLayout,
+  .systemGrid,
+  .statsRow,
+  .policyList {
+    gap: var(--gap-tight, 6px);
+  }
+
+  .formGrid {
+    gap: 10px;
+  }
+
+  .sectionHeading {
+    margin-bottom: 10px;
+  }
+
+  .previewCard {
+    padding: 12px;
+  }
+
+  .securityNoteCard,
+  .statusCard {
+    padding: 10px 12px;
+  }
+
+  .policyCard {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .statItem {
+    padding: 12px;
+    gap: 10px;
+  }
+}

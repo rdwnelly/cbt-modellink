@@ -919,8 +919,16 @@
   .bento {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: var(--space-4);
+    gap: var(--bento-gap, var(--space-4));
     align-items: stretch;
+    /* Isi celah kosong dengan tile berikutnya yang muat */
+    grid-auto-flow: row dense;
+  }
+
+  /* Jarak ke bagian sesudah grid bento sama dengan jarak antar-tile,
+     supaya grid statistik tidak menempel ke kartu di bawahnya */
+  .bento + * {
+    margin-top: var(--bento-gap, var(--space-4));
   }
 
   /* Lebar baku satu tile = 3 dari 12 kolom */
@@ -954,7 +962,11 @@
     gap: var(--space-2);
     padding: var(--space-4);
     border-radius: var(--radius-xl);
+    /* Gradasi bermakna: rona tepi → rona dasar, plus cahaya aksen di pojok kanan atas */
     background: var(--bento-surface);
+    background-image:
+      radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--bento-accent) 18%, transparent) 0%, transparent 62%),
+      linear-gradient(150deg, var(--bento-border) 0%, var(--bento-surface) 58%, var(--bento-surface) 100%);
     border: 1px solid var(--bento-border);
     box-shadow: var(--shadow-xs);
     overflow: hidden;
@@ -1057,6 +1069,9 @@
     position: relative;
     overflow: hidden;
     background: var(--bento-surface, var(--bg-primary));
+    background-image:
+      radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--bento-accent, transparent) 14%, transparent) 0%, transparent 62%),
+      linear-gradient(160deg, var(--bento-border, var(--bg-primary)) 0%, var(--bento-surface, var(--bg-primary)) 40%);
     border-color: var(--bento-border, var(--border-color));
     border-radius: var(--radius-xl);
   }
@@ -1159,7 +1174,7 @@
        yang terlalu sempit untuk dibaca. */
     .bento {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-3);
+      gap: var(--gap-tight, 6px);
     }
 
     .bento > * {
@@ -1171,9 +1186,39 @@
       grid-column: span 2;
     }
 
+    /* Tanpa lubang: bila tile biasa berjumlah ganjil, tile terakhir
+       melebar penuh agar tidak ada ruang kosong di sebelahnya. */
+    .bento > :last-child:nth-child(odd of :not(.bento-full-sm)):not(.bento-full-sm) {
+      grid-column: span 2;
+    }
+
     .bento-tile {
-      padding: var(--space-3);
-      border-radius: var(--radius-lg);
+      padding: 10px;
+      gap: 4px;
+      border-radius: var(--radius-md);
+    }
+
+    .bento-tile__head {
+      gap: 6px;
+    }
+
+    .bento-tile__icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+    }
+
+    .bento-tile__icon svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .bento-tile__label {
+      line-height: 1.25;
+    }
+
+    .bento-tile__hint {
+      line-height: 1.35;
     }
 
     .bento-tile__value {
@@ -1224,7 +1269,11 @@
     padding: var(--space-4) var(--space-4) var(--space-2);
     border: 1px solid var(--bento-border);
     border-radius: var(--radius-xl);
+    /* Gradasi bermakna: rona tepi → rona dasar, plus cahaya aksen di pojok kanan atas */
     background: var(--bento-surface);
+    background-image:
+      radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--bento-accent) 18%, transparent) 0%, transparent 62%),
+      linear-gradient(150deg, var(--bento-border) 0%, var(--bento-surface) 58%, var(--bento-surface) 100%);
     box-shadow: var(--shadow-xs);
     overflow: hidden;
     min-width: 0;
@@ -1277,6 +1326,40 @@
     content: none;
   }
 
+  /* Elemen yang membuka popup saat diklik (mis. tile peserta) */
+  .is-clickable {
+    cursor: pointer;
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+  }
+
+  .table--bento tr.is-clickable:hover {
+    border-color: var(--bento-accent);
+    box-shadow: var(--shadow-md);
+  }
+
+  .is-clickable:active {
+    transform: scale(0.99);
+  }
+
+  /* Sel pojok (mis. kotak centang): tampil di pojok kanan atas tile,
+     tidak memakan satu baris sendiri. Tambahkan atribut `data-corner` pada <td>. */
+  .table--bento td[data-corner] {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    padding: 0;
+    border: none;
+    z-index: 1;
+  }
+
+  .table--bento td[data-corner]::before {
+    content: none;
+  }
+
+  .table--bento tr:has(> td[data-corner]) > td:not([data-label]):not([data-corner]) {
+    padding-right: 32px;
+  }
+
   /* Rona per baris, selaras dengan rona tile bento */
   .table--bento tr[data-tone='primary'] {
     --bento-surface: var(--primary-50);
@@ -1294,6 +1377,18 @@
     --bento-surface: #f5f3ff;
     --bento-border: #ddd6fe;
     --bento-accent: #7c3aed;
+  }
+
+  .table--bento tr[data-tone='danger'] {
+    --bento-surface: var(--danger-50);
+    --bento-border: var(--danger-200);
+    --bento-accent: var(--danger-600);
+  }
+
+  .table--bento tr[data-tone='success'] {
+    --bento-surface: var(--success-50);
+    --bento-border: var(--success-200);
+    --bento-accent: var(--success-600);
   }
 
   .table--bento tr[data-tone='warning'] {
@@ -1324,6 +1419,58 @@
   @media (max-width: 640px) {
     .table--bento tbody {
       grid-template-columns: minmax(0, 1fr);
+      gap: var(--gap-tight, 6px);
+    }
+
+    .table--bento tr {
+      padding: 10px 10px 4px;
+      border-radius: var(--radius-md);
+    }
+
+    .table--bento td {
+      padding: 6px 0;
+      font-size: var(--text-sm);
+    }
+
+    /* Mode ringkas (opsional): tambah kelas `table--bento-grid`.
+       Isi tile disusun dua kolom — label kecil di atas nilai — sehingga tinggi
+       tile kira-kira setengahnya. Sel lebar (nama, aksi) pakai data-span="full". */
+    .table--bento-grid tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 10px;
+      padding-bottom: 8px;
+    }
+
+    .table--bento-grid td[data-label] {
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-start;
+      gap: 2px;
+      padding: 5px 0;
+      border-bottom: none;
+      min-width: 0;
+    }
+
+    .table--bento-grid td::before {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .table--bento-grid td > * {
+      max-width: 100%;
+    }
+
+    .table--bento-grid td:not([data-label]),
+    .table--bento-grid td[data-span='full'] {
+      grid-column: 1 / -1;
+    }
+
+    .table--bento-grid td:not([data-label]) {
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 2px;
     }
   }
 
@@ -1577,8 +1724,65 @@
 
     .form-input,
     .form-select {
-      min-height: 48px;
-      font-size: 16px; /* Prevent zoom on iOS */
+      min-height: 40px;
+      font-size: var(--text-sm);
+    }
+  }
+
+  /* Safari iOS memperbesar layar otomatis bila kolom isian < 16px.
+     Hanya di iOS (penanda -webkit-touch-callout) ukuran 16px dipertahankan. */
+  @media (max-width: 640px) {
+    .card {
+      border-radius: var(--radius-md);
+    }
+
+    .card__header {
+      padding: 10px 12px;
+    }
+
+    .card__body {
+      padding: 12px;
+    }
+
+    .card__footer {
+      padding: 10px 12px;
+    }
+
+    .btn {
+      min-height: 38px;
+      padding: 0 12px;
+      gap: 6px;
+    }
+
+    .btn--sm {
+      min-height: 32px;
+      padding: 0 10px;
+    }
+
+    .modal__header {
+      padding: 14px 14px 10px;
+    }
+
+    .modal__body {
+      padding: 0 14px 14px;
+    }
+
+    .modal__footer {
+      padding: 10px 14px;
+    }
+
+    .empty-state {
+      padding: var(--space-6) var(--space-4);
+    }
+  }
+
+  @supports (-webkit-touch-callout: none) {
+    @media (max-width: 768px) {
+      .form-input,
+      .form-select,
+      textarea {
+        font-size: 16px;
+      }
     }
   }
 
@@ -1588,6 +1792,33 @@
       --text-4xl: 1.5rem;
       --text-3xl: 1.25rem;
     }
+  }
+}
+
+/* =============================================
+   Skala HP — font lebih kecil & tata letak rapat
+   =============================================
+   Semua ukuran font memakai token, jadi cukup menyetel ulang token di sini
+   agar teks di seluruh halaman mengecil serentak dan tidak terpotong.
+   Diletakkan di luar layer agar mengalahkan :root di atas. */
+@media (max-width: 640px) {
+  :root {
+    --text-xs: 0.6875rem;   /* 11px */
+    --text-sm: 0.78125rem;  /* 12.5px */
+    --text-base: 0.875rem;  /* 14px */
+    --text-lg: 0.9375rem;   /* 15px */
+    --text-xl: 1rem;        /* 16px */
+    --text-2xl: 1.125rem;   /* 18px */
+    --text-3xl: 1.25rem;    /* 20px */
+    --text-4xl: 1.375rem;   /* 22px */
+    --text-5xl: 1.625rem;   /* 26px */
+
+    /* Jarak baku antar-kotak di HP: rapat dan sama di semua halaman */
+    --gap-tight: 6px;
+  }
+
+  body {
+    line-height: 1.5;
   }
 }
 

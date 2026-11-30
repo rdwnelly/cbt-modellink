@@ -499,10 +499,10 @@ export default function PenggunaPage() {
         </div>
       </div>
 
-      {/* Users Table */}
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+      {/* Daftar pengguna: tiap baris jadi tile bento, jadi tidak perlu bingkai kartu */}
+      <div>
         <div className="table-wrapper">
-          <table className="table table--bento">
+          <table className="table table--bento table--bento-grid">
             <thead>
               <tr>
                 <th style={{ width: '48px' }}>Pengguna</th>
@@ -522,6 +522,7 @@ export default function PenggunaPage() {
                     key={user.id}
                     data-tone={!user.is_active ? 'muted' : user.role === 'admin' ? 'violet' : 'accent'}
                   >
+                    {/* Judul tile: avatar + nama dalam satu baris */}
                     <td>
                       <div
                         className={styles.userAvatar}
@@ -529,10 +530,8 @@ export default function PenggunaPage() {
                       >
                         {getInitials(user.full_name)}
                       </div>
-                    </td>
-                    <td data-label="Nama">
-                      <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                           <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                             {user.full_name}
                           </span>
@@ -548,7 +547,7 @@ export default function PenggunaPage() {
                         </span>
                       </div>
                     </td>
-                    <td data-label="Email">
+                    <td data-label="Email" data-span="full">
                       <div className="inline-flex items-center gap-1.5" style={{ fontSize: 'var(--text-xs)' }}>
                         <Mail className="w-3.5 h-3.5 text-slate-400" />
                         <span style={{ fontFamily: 'var(--font-mono)' }}>{user.email}</span>

@@ -116,9 +116,12 @@ export async function PUT(request) {
       .maybeSingle();
 
     const nextSettings = { ...(settings || {}) };
-    delete nextSettings.google_form;
-    if (currentSchool?.settings?.google_form) {
-      nextSettings.google_form = currentSchool.settings.google_form;
+    // Bagian yang dikelola endpoint lain selalu diambil dari server, bukan dari klien
+    for (const key of ['google_form', 'exam_card']) {
+      delete nextSettings[key];
+      if (currentSchool?.settings?.[key]) {
+        nextSettings[key] = currentSchool.settings[key];
+      }
     }
 
     const { data: updatedSchool, error: updateError } = await adminSupabase

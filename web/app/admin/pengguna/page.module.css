@@ -405,3 +405,51 @@
     display: none;
   }
 }
+
+/* ---- HP: rapat & seragam dengan bento (jarak 6px) ---- */
+@media (max-width: 640px) {
+  .pageHeader {
+    gap: 8px;
+  }
+
+  .controlsBar {
+    padding: 8px;
+    gap: 6px;
+    border-radius: var(--radius-md);
+  }
+
+  .selectInput {
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+
+  .pillBtn {
+    padding: 4px 10px;
+    font-size: var(--text-xs);
+  }
+
+  .userAvatar {
+    width: 32px;
+    height: 32px;
+    font-size: var(--text-xs);
+  }
+}
+
+.userAvatar {
+  flex-shrink: 0;
+}
+
+/* Header seragam di HP: tombol aksi mengisi baris penuh, tombol ikon tetap ringkas */
+@media (max-width: 640px) {
+  .headerActions {
+    width: 100%;
+  }
+
+  .headerActions > * {
+    flex: 1 1 auto;
+  }
+
+  .headerActions > :global(.btn--icon) {
+    flex: 0 0 auto;
+  }
+}

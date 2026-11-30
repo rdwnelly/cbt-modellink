@@ -610,7 +610,7 @@ export default function KelasPage() {
             title="Muat Ulang Data"
           >
             <RefreshCw className="w-4 h-4" />
-            <span className="hidden sm:inline">Segarkan</span>
+            <span>Segarkan</span>
           </button>
           <button
             type="button"
@@ -774,14 +774,15 @@ export default function KelasPage() {
                     key={cls.id}
                     data-tone={isSelected ? 'primary' : studentCount > 0 ? 'accent' : 'muted'}
                   >
-                    <td style={{ textAlign: 'center' }}>
+                    <td data-corner style={{ textAlign: 'center' }}>
                       <input
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => handleToggleSelect(cls.id)}
+                        aria-label={`Pilih kelas ${cls.name}`}
                       />
                     </td>
-                    <td data-label="Kelas">
+                    <td>
                       <div className={styles.classNameCell}>
                         <span className={styles.classNameText}>{cls.name}</span>
                         <span className={styles.classMetaText}>
@@ -813,7 +814,7 @@ export default function KelasPage() {
                         <span>{studentCount} Siswa</span>
                       </button>
                     </td>
-                    <td data-label="Aksi">
+                    <td data-label="Aksi" data-span="full">
                       <div className={styles.actionGroup} style={{ justifyContent: 'flex-end' }}>
                         <button
                           type="button"

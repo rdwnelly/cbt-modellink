@@ -13,6 +13,9 @@ import {
   WifiOff,
   Maximize2,
   KeyRound,
+  ShieldCheck,
+  PlayCircle,
+  Info,
 } from 'lucide-react';
 import {
   initAudio,
@@ -24,7 +27,15 @@ import {
 } from '@/lib/audio';
 import { getOrCreateDeviceId } from '@/lib/utils';
 import { buildPrefilledFormUrl } from '@/lib/googleForm';
+import { useExamGuard, canFullscreen, isInFullscreen } from './useExamGuard';
+import SecureExamForm from './SecureExamForm';
 import styles from './page.module.css';
+
+// Kejadian yang berkaitan (pindah aplikasi → keluar layar penuh → ubah ukuran) yang terjadi
+// berdekatan dihitung SATU pelanggaran, bukan dua-tiga sekaligus.
+const FOCUS_FAMILY = new Set(['tab_switch', 'app_switch', 'exit_fullscreen', 'window_resize', 'split_screen']);
+const FOCUS_INCIDENT_WINDOW_MS = 5000;
+const OTHER_COOLDOWN_MS = 2500;
 
 // Interval pengosongan clipboard selama ujian (ms)
 const CLIPBOARD_WIPE_INTERVAL = 2000;
@@ -52,6 +63,12 @@ export default function UjianPage() {
   // ID perangkat untuk mendeteksi sesi yang dilanjutkan di perangkat lain
   const [deviceId] = useState(() => getOrCreateDeviceId());
   const [isFullscreen, setIsFullscreen] = useState(false);
+  // Siswa sudah menekan "Mulai Ujian" (soal baru tampil & pengawasan aktif setelah ini)
+  const [started, setStarted] = useState(false);
+  // Mode Soal Aman: null = sedang dimuat, { mode: 'secure' | 'iframe', ... }
+  const [secureData, setSecureData] = useState(null);
+  const secureFormRef = useRef(null);
+  // Pemberitahuan: { kind: 'severe' | 'minor' | 'info', type, message, description }
   const [warning, setWarning] = useState(null);
   const [violationCount, setViolationCount] = useState(0);
   const [maxViolations, setMaxViolations] = useState(
@@ -70,7 +87,8 @@ export default function UjianPage() {
   const [showTokenPanel, setShowTokenPanel] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState(null);
   const hasWarned5MinRef = useRef(false);
-  const lastViolationTimeRef = useRef(0);
+  // Waktu laporan terakhir per kelompok pelanggaran (untuk penggabungan insiden)
+  const lastReportRef = useRef({});
 
   const iframeRef = useRef(null);
   const containerRef = useRef(null);
@@ -85,363 +103,12 @@ export default function UjianPage() {
   const handleTimeExpiredRef = useRef(() => {});
   const showWarningRef = useRef(() => {});
 
-  // Setup violation detection
-  useEffect(() => {
-    if (status !== 'active') return;
-
-    const handlers = [];
-
-    // Helper cek apakah sedang di perangkat sentuh / mobile
-    const isTouchDevice = 
-      typeof window !== 'undefined' && 
-      ('ontouchstart' in window || navigator.maxTouchPoints > 0);
-
-    // 1. Tab Switch / Visibility Change Detection (Sangat akurat untuk ganti tab/minimize/split)
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
-        reportViolationRef.current('tab_switch', 'Siswa meninggalkan tab ujian');
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    handlers.push(() => document.removeEventListener('visibilitychange', handleVisibilityChange));
-
-    // 2. Window Blur / Focus Detection
-    // PENTING: Saat siswa mengetik di iframe Google Form atau saat keyboard virtual muncul di HP,
-    // window akan kehilangan fokus (blur). Kita harus membedakannya dengan siswa yang sengaja keluar.
-    let blurTimeout;
-    const handleBlur = () => {
-      clearTimeout(blurTimeout);
-      blurTimeout = setTimeout(() => {
-        // Cek apakah fokus saat ini berada di dalam iframe lembar ujian
-        const isExamIframeActive = 
-          document.activeElement === iframeRef.current || 
-          document.activeElement?.tagName === 'IFRAME';
-
-        if (isExamIframeActive) {
-          // Siswa sedang aktif berinteraksi atau mengetik di lembar ujian -> BUKAN pelanggaran
-          return;
-        }
-
-        // Di perangkat sentuh (HP/tablet), kemunculan keyboard virtual (IME) memicu blur pada window
-        // Jika dokumen masih tampak (document.hidden === false), jangan anggap sebagai pelanggaran
-        if (!document.hidden && isTouchDevice) {
-          return;
-        }
-
-        // Jika dokumen benar-benar tersembunyi, visibilitychange yang akan menanganinya
-        if (document.hidden) {
-          return;
-        }
-
-        // Untuk desktop: jika window benar-benar tidak memiliki fokus dan dokumen tidak aktif
-        if (!document.hasFocus()) {
-          reportViolationRef.current('tab_switch', 'Jendela ujian kehilangan fokus');
-        }
-      }, 300);
-    };
-    window.addEventListener('blur', handleBlur);
-    handlers.push(() => {
-      window.removeEventListener('blur', handleBlur);
-      clearTimeout(blurTimeout);
-    });
-
-    // 3. Fullscreen Exit Detection
-    // Di browser HP (seperti Android Chrome), saat keyboard virtual muncul, Android sering
-    // membatalkan atau menunda mode fullscreen agar keyboard bisa ditampilkan.
-    let fullscreenTimeout;
-    const handleFullscreenChange = () => {
-      if (!document.fullscreenElement) {
-        setIsFullscreen(false);
-
-        clearTimeout(fullscreenTimeout);
-        fullscreenTimeout = setTimeout(() => {
-          // Deteksi apakah keyboard virtual HP sedang terbuka
-          // visualViewport.height akan menyusut signifikan saat keyboard muncul
-          const isKeyboardOpen = 
-            typeof window !== 'undefined' && 
-            window.visualViewport && 
-            window.visualViewport.height < window.innerHeight * 0.88;
-
-          const isInteractingWithForm = 
-            document.activeElement === iframeRef.current || 
-            document.activeElement?.tagName === 'IFRAME' ||
-            document.activeElement?.tagName === 'INPUT' ||
-            document.activeElement?.tagName === 'TEXTAREA';
-
-          // Jika di perangkat sentuh dan keyboard terbuka atau siswa sedang aktif di formulir ujian,
-          // jangan laporkan pelanggaran!
-          if (isTouchDevice && (isKeyboardOpen || isInteractingWithForm)) {
-            return;
-          }
-
-          // Jika dokumen tersembunyi (berpindah aplikasi/tab), biarkan visibilitychange yang mencatat
-          if (document.hidden) {
-            return;
-          }
-
-          // Siswa benar-benar keluar dari mode fullscreen
-          reportViolationRef.current('exit_fullscreen', 'Siswa keluar dari mode layar penuh');
-        }, 700);
-      } else {
-        clearTimeout(fullscreenTimeout);
-        setIsFullscreen(true);
-      }
-    };
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
-    handlers.push(() => {
-      document.removeEventListener('fullscreenchange', handleFullscreenChange);
-      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
-      clearTimeout(fullscreenTimeout);
-    });
-
-    // 4. Window Resize Detection
-    // Di HP, saat keyboard muncul/tutup, tinggi (height) berubah drastis namun lebar (width) tetap.
-    let lastWidth = typeof window !== 'undefined' ? window.innerWidth : 0;
-    let resizeTimeout;
-    const handleResize = () => {
-      clearTimeout(resizeTimeout);
-      resizeTimeout = setTimeout(() => {
-        const currentWidth = window.innerWidth;
-
-        // Di HP / perangkat sentuh:
-        // Kemunculan keyboard virtual HANYA mengubah tinggi (height), lebar (width) tetap sama!
-        const widthDiff = Math.abs(currentWidth - lastWidth);
-        if (isTouchDevice && widthDiff < 20) {
-          // Hanya tinggi yang berubah -> ini adalah kemunculan/penutupan keyboard HP, BUKAN pelanggaran!
-          return;
-        }
-
-        lastWidth = currentWidth;
-
-        // Jika sedang dalam mode fullscreen resmi, abaikan perubahan ukuran internal
-        if (document.fullscreenElement) {
-          return;
-        }
-
-        // Di HP, hanya laporkan jika terdeteksi split-screen nyata (lebar berkurang drastis)
-        if (isTouchDevice) {
-          const screenW = window.screen.availWidth || window.screen.width || currentWidth;
-          const isSplitScreen = currentWidth < screenW * 0.7;
-          if (isSplitScreen && !document.hidden) {
-            reportViolationRef.current('window_resize', 'Mode layar terpisah (split-screen) terdeteksi');
-          }
-          return;
-        }
-
-        // Di desktop (PC / laptop): laporkan jika ukuran jendela diubah tanpa fullscreen
-        reportViolationRef.current('window_resize', 'Ukuran jendela diubah');
-      }, 400);
-    };
-    window.addEventListener('resize', handleResize);
-    handlers.push(() => {
-      window.removeEventListener('resize', handleResize);
-      clearTimeout(resizeTimeout);
-    });
-
-    // Helper: cek apakah elemen target adalah input / textarea isian
-    const isInputElement = (el) => {
-      if (!el) return false;
-      const tag = (el.tagName || '').toUpperCase();
-      return tag === 'INPUT' || tag === 'TEXTAREA' || Boolean(el.isContentEditable);
-    };
-
-    // 5. Copy/Paste Prevention
-    const handleCopy = (e) => {
-      if (!copyPasteAllowed) {
-        e.preventDefault();
-        e.clipboardData?.setData('text/plain', '');
-        reportViolationRef.current('copy_paste', 'Upaya menyalin teks');
-      }
-    };
-    const handlePaste = (e) => {
-      if (!copyPasteAllowed) {
-        e.preventDefault();
-        reportViolationRef.current('copy_paste', 'Upaya menempel teks');
-      }
-    };
-    document.addEventListener('copy', handleCopy, true);
-    document.addEventListener('paste', handlePaste, true);
-    document.addEventListener('cut', handleCopy, true);
-    handlers.push(() => {
-      document.removeEventListener('copy', handleCopy, true);
-      document.removeEventListener('paste', handlePaste, true);
-      document.removeEventListener('cut', handleCopy, true);
-    });
-
-    // 6. Right-click & Context Menu / Long Press Prevention
-    const handleContextMenu = (e) => {
-      if (isInputElement(e.target)) return;
-      if (!copyPasteAllowed) {
-        e.preventDefault();
-        e.stopPropagation();
-        if (window.getSelection) {
-          window.getSelection().removeAllRanges();
-        }
-        reportViolationRef.current('copy_paste', 'Percobaan penekanan lama (long-press) / menu konteks pada soal');
-      }
-    };
-    document.addEventListener('contextmenu', handleContextMenu, true);
-    handlers.push(() => document.removeEventListener('contextmenu', handleContextMenu, true));
-
-    // 7. Text Selection & Cursor Dragging Prevention
-    const handleSelectStart = (e) => {
-      if (!copyPasteAllowed) {
-        if (!isInputElement(e.target)) {
-          e.preventDefault();
-          if (window.getSelection) {
-            window.getSelection().removeAllRanges();
-          }
-        }
-      }
-    };
-    document.addEventListener('selectstart', handleSelectStart, true);
-    handlers.push(() => document.removeEventListener('selectstart', handleSelectStart, true));
-
-    const handleSelectionChange = () => {
-      if (!copyPasteAllowed) {
-        const active = document.activeElement;
-        if (!isInputElement(active)) {
-          const sel = window.getSelection();
-          if (sel && !sel.isCollapsed) {
-            sel.removeAllRanges();
-          }
-        }
-      }
-    };
-    document.addEventListener('selectionchange', handleSelectionChange, true);
-    handlers.push(() => document.removeEventListener('selectionchange', handleSelectionChange, true));
-
-    const handleDragStart = (e) => {
-      if (!copyPasteAllowed) {
-        if (!isInputElement(e.target)) {
-          e.preventDefault();
-        }
-      }
-    };
-    document.addEventListener('dragstart', handleDragStart, true);
-    handlers.push(() => document.removeEventListener('dragstart', handleDragStart, true));
-
-    // 8. Pencegahan Penekanan Lama (Touch Long-Press untuk geser kursor / salin teks soal)
-    let longPressTimer = null;
-    let touchStartX = 0;
-    let touchStartY = 0;
-    let isScrolling = false;
-
-    const handleTouchStart = (e) => {
-      if (copyPasteAllowed) return;
-      if (isInputElement(e.target)) return;
-
-      if (e.touches && e.touches[0]) {
-        touchStartX = e.touches[0].clientX;
-        touchStartY = e.touches[0].clientY;
-      }
-      isScrolling = false;
-
-      clearTimeout(longPressTimer);
-      // 350ms adalah ambang batas waktu penekanan lama sebelum OS memicu magnifier / selection handle
-      longPressTimer = setTimeout(() => {
-        if (!isScrolling) {
-          if (window.getSelection) {
-            window.getSelection().removeAllRanges();
-          }
-          reportViolationRef.current('copy_paste', 'Percobaan penekanan lama (long-press) untuk geser kursor atau salin teks soal');
-        }
-      }, 350);
-    };
-
-    const handleTouchMove = (e) => {
-      if (e.touches && e.touches[0]) {
-        const dx = Math.abs(e.touches[0].clientX - touchStartX);
-        const dy = Math.abs(e.touches[0].clientY - touchStartY);
-        // Jika jari bergeser lebih dari 10px, ini adalah aktivitas scroll membaca soal yang sah
-        if (dx > 10 || dy > 10) {
-          isScrolling = true;
-          clearTimeout(longPressTimer);
-        }
-      }
-    };
-
-    const handleTouchEnd = () => {
-      clearTimeout(longPressTimer);
-    };
-
-    document.addEventListener('touchstart', handleTouchStart, { capture: true, passive: true });
-    document.addEventListener('touchmove', handleTouchMove, { capture: true, passive: true });
-    document.addEventListener('touchend', handleTouchEnd, { capture: true, passive: true });
-    document.addEventListener('touchcancel', handleTouchEnd, { capture: true, passive: true });
-    handlers.push(() => {
-      clearTimeout(longPressTimer);
-      document.removeEventListener('touchstart', handleTouchStart, true);
-      document.removeEventListener('touchmove', handleTouchMove, true);
-      document.removeEventListener('touchend', handleTouchEnd, true);
-      document.removeEventListener('touchcancel', handleTouchEnd, true);
-    });
-
-    // 8. Keyboard Shortcut Prevention
-    const handleKeyDown = (e) => {
-      // Prevent Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+A
-      if ((e.ctrlKey || e.metaKey) && ['c', 'v', 'x', 'a'].includes(e.key.toLowerCase())) {
-        if (!copyPasteAllowed) {
-          e.preventDefault();
-          reportViolationRef.current('copy_paste', `Pintasan keyboard: Ctrl+${e.key.toUpperCase()}`);
-        }
-      }
-      // Prevent F12 (DevTools)
-      if (e.key === 'F12') {
-        e.preventDefault();
-      }
-      // Prevent Ctrl+Shift+I (DevTools)
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'I') {
-        e.preventDefault();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    handlers.push(() => document.removeEventListener('keydown', handleKeyDown));
-
-    // 9. Online/Offline Detection
-    const handleOnline = () => {
-      // Sinkronisasi antrean dipicu oleh effect offlineQueue/isOnline
-      setIsOnline(true);
-    };
-    const handleOffline = () => {
-      setIsOnline(false);
-    };
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    handlers.push(() => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    });
-
-    // 10. Keep screen awake (via Wake Lock API if available)
-    let wakeLock = null;
-    const requestWakeLock = async () => {
-      try {
-        if ('wakeLock' in navigator) {
-          wakeLock = await navigator.wakeLock.request('screen');
-        }
-      } catch (err) {
-        // Wake Lock not supported or failed
-      }
-    };
-    requestWakeLock();
-    handlers.push(() => {
-      if (wakeLock) wakeLock.release();
-    });
-
-    // Cleanup
-    return () => {
-      handlers.forEach(cleanup => cleanup());
-    };
-  }, [status, sessionData, copyPasteAllowed]);
-
   // Kosongkan clipboard selama ujian.
   // Google Form berada di iframe beda domain sehingga event copy/paste di dalamnya tidak bisa dicegat.
   // Dengan mengosongkan clipboard setiap kali siswa kembali ke tab ujian (dan berkala), teks yang disalin
   // dari luar (contekan / hasil pencarian) sudah terhapus sebelum sempat ditempel ke jawaban.
   useEffect(() => {
-    if (status !== 'active' || copyPasteAllowed) return;
+    if (status !== 'active' || !started || copyPasteAllowed) return;
 
     const wipeClipboard = () => {
       if (document.visibilityState !== 'visible' || !navigator.clipboard?.writeText) return;
@@ -464,26 +131,42 @@ export default function UjianPage() {
       document.removeEventListener('pointerdown', wipeClipboard, true);
       document.removeEventListener('keydown', wipeClipboard, true);
     };
-  }, [status, copyPasteAllowed]);
+  }, [status, started, copyPasteAllowed]);
 
-  // Deteksi monitor tambahan (Chrome/Edge: window.screen.isExtended). Dicatat sekali per kemunculan.
+  // Mode Soal Aman: muat soal sekali saat sesi aktif. Bila form tidak didukung / gagal dimuat,
+  // kembali ke iframe Google Form biasa.
+  const secureEnabled = sessionData?.securityPolicy?.secure_form !== false;
+  const needSecureLoad = status === 'active' && secureData === null;
   useEffect(() => {
-    if (status !== 'active' || typeof window === 'undefined' || !window.screen) return undefined;
-    let reported = false;
-
-    const checkScreens = () => {
-      if (window.screen.isExtended && !reported) {
-        reported = true;
-        reportViolationRef.current('other', 'Monitor tambahan terdeteksi (layar ganda)');
-      } else if (!window.screen.isExtended) {
-        reported = false;
-      }
+    if (!needSecureLoad) return undefined;
+    let cancelled = false;
+    const done = (value) => {
+      if (!cancelled) setSecureData(value);
     };
+    if (!secureEnabled) {
+      done({ mode: 'iframe', reason: 'Mode Soal Aman dimatikan guru.' });
+      return undefined;
+    }
+    fetch(`/api/ujian/${sessionId}/soal?deviceId=${encodeURIComponent(deviceId)}`)
+      .then((res) => (res.ok ? res.json() : { mode: 'iframe', reason: `HTTP ${res.status}` }))
+      .then((data) => done(data?.mode === 'secure' && data.form ? data : { mode: 'iframe', reason: data?.reason || '' }))
+      .catch(() => done({ mode: 'iframe', reason: 'Gagal memuat soal aman.' }));
+    return () => {
+      cancelled = true;
+    };
+  }, [needSecureLoad, secureEnabled, sessionId, deviceId]);
 
-    checkScreens();
-    window.screen.addEventListener?.('change', checkScreens);
-    return () => window.screen.removeEventListener?.('change', checkScreens);
-  }, [status]);
+  // Status koneksi (antrean pelanggaran offline dikirim ulang saat kembali online)
+  useEffect(() => {
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
 
   // Listen for real-time status changes (locked by teacher, reset, etc.)
   useEffect(() => {
@@ -685,6 +368,14 @@ export default function UjianPage() {
     if (hasExpiredRef.current) return;
     hasExpiredRef.current = true;
     playTimeExpiredSound();
+    // Mode Soal Aman: kirim otomatis jawaban yang sudah diisi sebelum sesi ditutup
+    if (secureFormRef.current) {
+      try {
+        await secureFormRef.current.submit({ auto: true });
+      } catch {
+        // tetap lanjut menutup sesi
+      }
+    }
     setStatus('completed');
     try {
       await fetch(`/api/ujian/${sessionId}`, {
@@ -717,15 +408,17 @@ export default function UjianPage() {
   }, [status]);
 
 
-  const reportViolation = useCallback(async (type, description) => {
-    // Cooldown 1.5s untuk mencegah spam pelanggaran beruntun dari event browser/keyboard
+  const reportViolation = useCallback(async (type, description, { severe = false, beacon = false } = {}) => {
+    // Gabungkan kejadian beruntun: satu insiden = satu pelanggaran
     const now = Date.now();
-    if (now - lastViolationTimeRef.current < 1500) {
+    const family = FOCUS_FAMILY.has(type) ? 'focus' : type;
+    const windowMs = family === 'focus' ? FOCUS_INCIDENT_WINDOW_MS : OTHER_COOLDOWN_MS;
+    if (now - (lastReportRef.current[family] || 0) < windowMs) {
       return;
     }
-    lastViolationTimeRef.current = now;
+    lastReportRef.current[family] = now;
 
-    // Tambah violation count lokal (kunci lokal hanya jika kebijakan auto-lock aktif)
+    // Hitungan lokal langsung naik (server tetap sumber kebenaran, lihat respons di bawah)
     const autoLock = sessionData?.securityPolicy?.auto_lock_on_limit ?? true;
     setViolationCount(prev => {
       const newCount = prev + 1;
@@ -735,8 +428,7 @@ export default function UjianPage() {
       return newCount;
     });
 
-    // Tampilkan warning
-    showWarningRef.current(type);
+    showWarningRef.current(type, null, { severe, description });
 
     const violationData = {
       studentSessionId: sessionId,
@@ -747,8 +439,16 @@ export default function UjianPage() {
       deviceId,
     };
 
+    // Halaman sedang ditutup: kirim lewat beacon agar tetap sampai ke server
+    if (beacon && typeof navigator !== 'undefined' && navigator.sendBeacon) {
+      const sent = navigator.sendBeacon(
+        '/api/pelanggaran',
+        new Blob([JSON.stringify(violationData)], { type: 'application/json' })
+      );
+      if (sent) return;
+    }
+
     if (!isOnline) {
-      // Queue offline
       setOfflineQueue(prev => [...prev, { ...violationData, timestamp: new Date().toISOString() }]);
       return;
     }
@@ -759,13 +459,14 @@ export default function UjianPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(violationData),
       });
-
+      if (!res.ok) throw new Error('gagal');
       const data = await res.json();
-      if (data.locked) {
-        setStatus('locked');
-      }
+      if (typeof data.violationCount === 'number') setViolationCount(data.violationCount);
+      if (typeof data.maxViolations === 'number') setMaxViolations(data.maxViolations);
+      if (data.locked) setStatus('locked');
+      if (data.deviceMismatch) setStatus('moved');
     } catch (err) {
-      // Queue for retry
+      // Simpan untuk dikirim ulang
       setOfflineQueue(prev => [...prev, { ...violationData, timestamp: new Date().toISOString() }]);
     }
   }, [sessionId, sessionData, isOnline, maxViolations, deviceId]);
@@ -793,34 +494,49 @@ export default function UjianPage() {
     }
   };
 
-  const showWarning = (type, customMessage) => {
-    // 🔊 Alarm pelanggaran hanya untuk pelanggaran; pesan informasi (sisa waktu, tambahan waktu) tanpa alarm
-    if (!customMessage) {
-      playViolationBeep();
-    }
-
-    setWarning({
-      type,
-      message: customMessage || VIOLATION_LABELS[type] || type,
-      // Pesan informasi (sisa waktu, tambahan waktu) tampil sebagai info, bukan pelanggaran
-      isInfo: Boolean(customMessage),
-    });
+  // Pelanggaran berat → kartu peringatan yang harus dikonfirmasi siswa (sekaligus memasang
+  // ulang layar penuh). Pelanggaran ringan & informasi → pemberitahuan singkat di atas.
+  const showWarning = (type, customMessage, { severe = false, description = '' } = {}) => {
+    const isInfo = Boolean(customMessage);
+    if (!isInfo) playViolationBeep();
 
     clearTimeout(warningTimeoutRef.current);
-    warningTimeoutRef.current = setTimeout(() => {
-      setWarning(null);
-    }, 3000);
+    const kind = isInfo ? 'info' : severe ? 'severe' : 'minor';
+    setWarning({
+      kind,
+      type,
+      message: customMessage || VIOLATION_LABELS[type] || type,
+      description,
+    });
+    if (kind !== 'severe') {
+      warningTimeoutRef.current = setTimeout(() => setWarning(null), isInfo ? 4500 : 3500);
+    }
   };
 
   const requestFullscreen = async () => {
+    const el = containerRef.current;
+    if (!el || !canFullscreen() || isInFullscreen()) return;
     try {
-      if (containerRef.current) {
-        await containerRef.current.requestFullscreen();
-        setIsFullscreen(true);
-      }
+      if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' });
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      setIsFullscreen(true);
     } catch (err) {
-      console.error('Fullscreen error:', err);
+      console.warn('Fullscreen ditolak:', err);
     }
+  };
+
+  // Tombol "Mulai Ujian": aktifkan suara (butuh interaksi), layar penuh, lalu tampilkan soal
+  const handleStart = async () => {
+    initAudio();
+    await requestFullscreen();
+    setStarted(true);
+  };
+
+  // Siswa menutup kartu peringatan → kembali ke layar penuh & bersihkan clipboard
+  const handleAcknowledge = async () => {
+    setWarning(null);
+    if (!copyPasteAllowed) navigator.clipboard?.writeText?.('').catch(() => {});
+    await requestFullscreen();
   };
 
   // Token unlock handler
@@ -883,6 +599,16 @@ export default function UjianPage() {
     syncOfflineQueueRef.current = syncOfflineQueue;
     handleTimeExpiredRef.current = handleTimeExpired;
     showWarningRef.current = showWarning;
+  });
+
+  // Pengawas anti-curang: aktif hanya selama ujian berjalan & setelah "Mulai Ujian"
+  useExamGuard({
+    active: status === 'active' && started,
+    copyPasteAllowed,
+    iframeRef,
+    onViolation: (type, description, extra) => reportViolationRef.current(type, description, extra),
+    onInfo: (message) => showWarningRef.current('other', message),
+    onFullscreenChange: setIsFullscreen,
   });
 
   // Fetch session data
@@ -1044,31 +770,93 @@ export default function UjianPage() {
     );
   }
 
+  const examTitle = sessionData?.examTitle || 'Ujian CBT E School';
+  const remainingChances = Math.max(0, maxViolations - violationCount);
+  const fullscreenSupported = canFullscreen();
+
   return (
     <div ref={containerRef} className={styles.examContainer}>
-      {/* Warning Overlay */}
-      {warning && (
+      {/* ---------- Pemberitahuan singkat (pelanggaran ringan / informasi) ---------- */}
+      {warning && warning.kind !== 'severe' && (
         <div className={styles.warningOverlay} role="alert">
-          <div className={`${styles.warningContent} ${warning.isInfo ? styles.warningInfo : ''}`}>
-            {warning.isInfo ? <Clock className="w-5 h-5 shrink-0" /> : <AlertTriangle className="w-5 h-5 shrink-0" />}
+          <div className={`${styles.warningContent} ${warning.kind === 'info' ? styles.warningInfo : ''}`}>
+            {warning.kind === 'info' ? <Info className="w-5 h-5 shrink-0" /> : <AlertTriangle className="w-5 h-5 shrink-0" />}
             <span className={styles.warningText}>
-              {warning.isInfo ? warning.message : `Pelanggaran terdeteksi: ${warning.message}`}
+              {warning.kind === 'info' ? warning.message : `Pelanggaran: ${warning.message}`}
             </span>
-            {!warning.isInfo && (
-              <span className={styles.warningCount}>
-                {violationCount}/{maxViolations}
-              </span>
+            {warning.kind !== 'info' && (
+              <span className={styles.warningCount}>{violationCount}/{maxViolations}</span>
             )}
           </div>
         </div>
       )}
 
-      {/* Exam Header */}
+      {/* ---------- Kartu peringatan pelanggaran berat (wajib dikonfirmasi) ---------- */}
+      {warning?.kind === 'severe' && (
+        <div className={styles.modalLayer} role="alertdialog" aria-modal="true" aria-labelledby="violation-title">
+          <div className={`${styles.modalCard} ${styles.modalDanger}`}>
+            <div className={styles.modalIcon}>
+              <AlertTriangle className="w-8 h-8" />
+            </div>
+            <h2 id="violation-title" className={styles.modalTitle}>Pelanggaran tercatat</h2>
+            <p className={styles.modalLead}>{warning.message}</p>
+            {warning.description && <p className={styles.modalDesc}>{warning.description}</p>}
+
+            <div className={styles.strikeRow} aria-label={`Pelanggaran ${violationCount} dari ${maxViolations}`}>
+              {Array.from({ length: maxViolations }, (_, i) => (
+                <span key={i} className={`${styles.strike} ${i < violationCount ? styles.strikeOn : ''}`} />
+              ))}
+            </div>
+            <p className={styles.modalCount}>
+              Pelanggaran <strong>{violationCount}</strong> dari {maxViolations}
+              {remainingChances > 0 ? (
+                <> · sisa <strong>{remainingChances}</strong> kesempatan sebelum terkunci</>
+              ) : (
+                <> · sesi akan dikunci</>
+              )}
+            </p>
+            <p className={styles.modalNote}>Kejadian ini terlihat di dashboard guru pengawas.</p>
+
+            <button type="button" className={`btn btn--danger btn--block ${styles.modalBtn}`} onClick={handleAcknowledge}>
+              {fullscreenSupported ? 'Saya mengerti, kembali ke ujian' : 'Saya mengerti'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- Layar pembuka: aturan + mulai (soal tersembunyi sampai dimulai) ---------- */}
+      {!started && (
+        <div className={styles.modalLayer} role="dialog" aria-modal="true" aria-labelledby="start-title">
+          <div className={styles.modalCard}>
+            <div className={`${styles.modalIcon} ${styles.modalIconPrimary}`}>
+              <ShieldCheck className="w-8 h-8" />
+            </div>
+            <h2 id="start-title" className={styles.modalTitle}>{examTitle}</h2>
+            {(sessionData?.studentName || sessionData?.studentClass) && (
+              <p className={styles.modalDesc}>
+                {[sessionData?.studentName, sessionData?.studentClass].filter(Boolean).join(' · ')}
+              </p>
+            )}
+
+            <ul className={styles.rules}>
+              <li>Tetap di halaman ini sampai ujian selesai. <strong>Pindah aplikasi/tab</strong> dicatat sebagai pelanggaran.</li>
+              <li>Jangan keluar dari <strong>layar penuh</strong>, membagi layar, atau memakai jendela mengambang.</li>
+              <li>Salin-tempel, tangkapan layar, dan pencarian teks <strong>tidak diizinkan</strong>.</li>
+              <li>Batas pelanggaran: <strong>{maxViolations} kali</strong>. Setelah itu ujian terkunci dan perlu token guru.</li>
+            </ul>
+
+            <button type="button" className={`btn btn--primary btn--block ${styles.modalBtn}`} onClick={handleStart}>
+              <PlayCircle className="w-5 h-5" />
+              <span>{fullscreenSupported ? 'Mulai Ujian (Layar Penuh)' : 'Mulai Ujian'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- Header ---------- */}
       <header className={styles.examHeader}>
         <div className={styles.examInfo}>
-          <h1 className={styles.examTitle} title={sessionData?.examTitle || 'Ujian CBT E School'}>
-            {sessionData?.examTitle || 'Ujian CBT E School'}
-          </h1>
+          <h1 className={styles.examTitle}>{examTitle}</h1>
           {(sessionData?.studentName || sessionData?.studentClass) && (
             <span className={styles.examStudent}>
               {[sessionData?.studentName, sessionData?.studentClass].filter(Boolean).join(' · ')}
@@ -1082,9 +870,11 @@ export default function UjianPage() {
               className={`${styles.timerPill} ${
                 remainingSeconds <= 300 ? styles.timerCritical : remainingSeconds <= 600 ? styles.timerWarning : ''
               }`}
+              role="timer"
               aria-label={`Sisa waktu ${formatTimer(remainingSeconds)}`}
             >
               <Clock className="w-4 h-4 shrink-0" />
+              <span className={styles.timerLabel}>Sisa</span>
               <span className={styles.timerValue}>{formatTimer(remainingSeconds)}</span>
               {Boolean(sessionData?.extraTimeMinutes > 0) && (
                 <span className={styles.extraTime}>+{sessionData.extraTimeMinutes}m</span>
@@ -1103,16 +893,14 @@ export default function UjianPage() {
             title="Jumlah pelanggaran / batas sebelum terkunci"
           >
             <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>
-              <span className={styles.hideOnMobile}>Pelanggaran </span>
-              <strong>{violationCount}/{maxViolations}</strong>
-            </span>
+            <span className={styles.violationLabel}>Pelanggaran</span>
+            <strong>{violationCount}/{maxViolations}</strong>
           </div>
 
           {!isOnline && (
             <span className={styles.offlineBadge}>
               <WifiOff className="w-4 h-4" />
-              <span className={styles.hideOnMobile}>Offline</span>
+              <span>Offline</span>
             </span>
           )}
         </div>
@@ -1127,12 +915,8 @@ export default function UjianPage() {
             <KeyRound className="w-4 h-4" />
             <span>Token Guru</span>
           </button>
-          {!isFullscreen && (
-            <button
-              type="button"
-              className="btn btn--accent"
-              onClick={() => { initAudio(); requestFullscreen(); }}
-            >
+          {started && fullscreenSupported && !isFullscreen && (
+            <button type="button" className="btn btn--accent" onClick={requestFullscreen}>
               <Maximize2 className="w-4 h-4" />
               <span>Layar Penuh</span>
             </button>
@@ -1145,35 +929,48 @@ export default function UjianPage() {
         <form onSubmit={handleUnlockWithToken} className={styles.tokenPanel}>
           <input
             type="text"
-            placeholder="KODE TOKEN GURU"
+            inputMode="text"
+            placeholder="KODE TOKEN"
             value={unlockToken}
             onChange={(e) => setUnlockToken(e.target.value.toUpperCase())}
             maxLength={8}
+            autoComplete="off"
             className={`form-input ${styles.tokenInput}`}
             aria-label="Kode token guru"
           />
           <button type="submit" className="btn btn--primary" disabled={submittingToken || !unlockToken.trim()}>
             {submittingToken ? '...' : 'Gunakan Token'}
           </button>
-          {tokenError && <span className="text-xs text-rose-500">{tokenError}</span>}
-          {tokenSuccess && <span className="text-xs text-emerald-500">{tokenSuccess}</span>}
+          {tokenError && <span className={styles.tokenMsgError}>{tokenError}</span>}
+          {tokenSuccess && <span className={styles.tokenMsgSuccess}>{tokenSuccess}</span>}
         </form>
       )}
 
-      {/* Google Form Iframe */}
-      <div className={styles.examFrame}>
-        {getFormUrl() ? (
+      {/* Soal: Mode Soal Aman (tanpa iframe) atau Google Form biasa — tersembunyi sampai "Mulai Ujian" */}
+      <div className={`${styles.examFrame} ${started ? '' : styles.frameHidden}`} aria-hidden={!started}>
+        {secureData === null ? (
+          <div className={styles.noForm}>
+            <span className="spinner" />
+            <p>Menyiapkan soal…</p>
+          </div>
+        ) : secureData.mode === 'secure' ? (
+          <SecureExamForm
+            ref={secureFormRef}
+            data={secureData}
+            sessionId={sessionId}
+            deviceId={deviceId}
+            copyPasteAllowed={copyPasteAllowed}
+            onViolation={(type, description) => reportViolationRef.current(type, description)}
+            onSubmitted={() => setStatus('completed')}
+          />
+        ) : getFormUrl() ? (
           <iframe
             ref={iframeRef}
             src={getFormUrl()}
             className={styles.iframe}
-            title="Ujian Google Form"
+            title="Lembar soal ujian"
             sandbox="allow-scripts allow-forms allow-same-origin allow-popups"
-            allow={
-              copyPasteAllowed
-                ? 'fullscreen'
-                : "fullscreen; clipboard-read 'none'; clipboard-write 'none'"
-            }
+            allow={copyPasteAllowed ? 'fullscreen' : "fullscreen; clipboard-read 'none'; clipboard-write 'none'"}
           />
         ) : (
           <div className={styles.noForm}>
@@ -1193,11 +990,11 @@ export default function UjianPage() {
           <KeyRound className="w-5 h-5" />
           <span>Token Guru</span>
         </button>
-        {!isFullscreen && (
+        {started && fullscreenSupported && !isFullscreen && (
           <button
             type="button"
             className={`${styles.examBottomBtn} ${styles.examBottomBtnPrimary}`}
-            onClick={() => { initAudio(); requestFullscreen(); }}
+            onClick={requestFullscreen}
           >
             <Maximize2 className="w-5 h-5" />
             <span>Layar Penuh</span>

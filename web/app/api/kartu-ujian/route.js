@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireStaff } from '@/lib/auth';
+import { readExamCardSettings, MAX_ROOM_LENGTH, MAX_EXAM_NUMBER_LENGTH } from '@/lib/examCard';
 
 // GET: Ambil data lengkap untuk pencetakan Kartu Peserta Ujian
 export async function GET(request) {
@@ -114,12 +115,18 @@ export async function GET(request) {
     const signerRole = isMadrasah ? 'Kepala Madrasah' : 'Kepala Sekolah';
     const signerName = (schoolSettings.principal_name || 'Maskuri').trim().replace(/,+$/, '');
 
+    // Desain kartu & ruang manual yang tersimpan di server (lihat /api/kartu-ujian/pengaturan)
+    const examCard = readExamCardSettings(schoolSettings);
+
     return NextResponse.json({
+      savedConfig: examCard.config,
+      rooms: examCard.rooms,
+      logos: examCard.logos,
+      configUpdatedAt: examCard.updated_at,
       school: {
         id: school?.id,
         name: school?.name || 'SMK MODELLINK KABUPATEN SORONG',
         code: school?.code,
-        settings: schoolSettings,
       },
       classes,
       sessions,
@@ -154,7 +161,13 @@ export async function GET(request) {
   }
 }
 
-// POST: Simpan nomor ujian massal yang di-generate otomatis ke database siswa
+// POST: Simpan nomor ujian (kolom nis) dan/atau ruang ujian per siswa.
+// Body: { updates: [{ id, examNumber?, room? }] }
+//  - examNumber: string → disimpan; '' → dikosongkan; tidak dikirim → tidak diubah
+//  - room      : string → disimpan sebagai ruang manual; '' → kembali ke ruang otomatis
+// Batas jumlah siswa per permintaan agar satu klik tidak memicu ribuan query
+const MAX_EXAM_NUMBER_UPDATES = 1000;
+
 export async function POST(request) {
   try {
     const auth = await requireStaff(request);
@@ -163,36 +176,108 @@ export async function POST(request) {
     const adminSupabase = createAdminClient();
 
     const body = await request.json();
-    const { updates } = body; // array of { id, examNumber }
+    const { updates } = body || {};
 
     if (!Array.isArray(updates) || updates.length === 0) {
       return NextResponse.json({ error: 'Tidak ada data siswa untuk diperbarui.' }, { status: 400 });
     }
+    if (updates.length > MAX_EXAM_NUMBER_UPDATES) {
+      return NextResponse.json(
+        { error: `Maksimal ${MAX_EXAM_NUMBER_UPDATES} siswa per penyimpanan.` },
+        { status: 400 }
+      );
+    }
 
-    // Update nomor ujian (nis) setiap siswa terpilih
-    const updatePromises = updates.map((item) => {
-      if (item.id && item.examNumber) {
-        return adminSupabase
+    const valid = updates
+      .filter((item) => item && typeof item.id === 'string')
+      .map((item) => ({
+        id: item.id,
+        examNumber:
+          item.examNumber === undefined || item.examNumber === null
+            ? undefined
+            : String(item.examNumber).trim().slice(0, MAX_EXAM_NUMBER_LENGTH),
+        room:
+          item.room === undefined || item.room === null
+            ? undefined
+            : String(item.room).trim().slice(0, MAX_ROOM_LENGTH),
+      }))
+      .filter((item) => item.examNumber !== undefined || item.room !== undefined);
+
+    if (valid.length === 0) {
+      return NextResponse.json({ error: 'Data nomor ujian / ruang tidak valid.' }, { status: 400 });
+    }
+
+    // Hanya siswa milik sekolah pengguna yang boleh diubah
+    const { data: owned, error: ownedError } = await adminSupabase
+      .from('students')
+      .select('id')
+      .eq('school_id', schoolId)
+      .in('id', valid.map((v) => v.id));
+    if (ownedError) throw ownedError;
+    const ownedIds = new Set((owned || []).map((s) => s.id));
+    const mine = valid.filter((v) => ownedIds.has(v.id));
+    if (mine.length === 0) {
+      return NextResponse.json({ error: 'Siswa tidak ditemukan di sekolah Anda.' }, { status: 404 });
+    }
+
+    // 1) Nomor ujian → kolom nis
+    const numberUpdates = mine.filter((v) => v.examNumber !== undefined);
+    const results = await Promise.all(
+      numberUpdates.map((item) =>
+        adminSupabase
           .from('students')
-          .update({ nis: item.examNumber })
+          .update({ nis: item.examNumber || null })
           .eq('id', item.id)
-          .eq('school_id', schoolId);
+          .eq('school_id', schoolId)
+      )
+    );
+    const failedNumbers = results.filter((r) => r.error).length;
+
+    // 2) Ruang manual → schools.settings.exam_card.rooms
+    const roomUpdates = mine.filter((v) => v.room !== undefined);
+    let roomsSaved = 0;
+    if (roomUpdates.length > 0) {
+      const { data: school, error: schoolError } = await adminSupabase
+        .from('schools')
+        .select('settings')
+        .eq('id', schoolId)
+        .single();
+      if (schoolError) throw schoolError;
+
+      const settings = school?.settings || {};
+      const examCard = { ...(settings.exam_card || {}) };
+      const rooms = { ...(examCard.rooms || {}) };
+      for (const item of roomUpdates) {
+        if (item.room) rooms[item.id] = item.room;
+        else delete rooms[item.id];
       }
-      return Promise.resolve();
-    });
+      examCard.rooms = rooms;
 
-    await Promise.all(updatePromises);
+      const { error: saveError } = await adminSupabase
+        .from('schools')
+        .update({ settings: { ...settings, exam_card: examCard } })
+        .eq('id', schoolId);
+      if (saveError) throw saveError;
+      roomsSaved = roomUpdates.length;
+    }
 
+    const numbersSaved = numberUpdates.length - failedNumbers;
+    if (numbersSaved === 0 && roomsSaved === 0) {
+      return NextResponse.json({ error: 'Gagal menyimpan nomor ujian / ruang.' }, { status: 500 });
+    }
+
+    const parts = [];
+    if (numberUpdates.length) parts.push(`${numbersSaved} nomor ujian`);
+    if (roomsSaved) parts.push(`${roomsSaved} ruang`);
     return NextResponse.json({
       success: true,
-      message: `${updates.length} nomor peserta ujian berhasil di-generate dan disimpan ke data siswa.`,
+      saved: numbersSaved,
+      roomsSaved,
+      failed: failedNumbers + (valid.length - mine.length),
+      message: `${parts.join(' dan ')} berhasil disimpan.`,
     });
   } catch (error) {
-    console.error('Error saving generated exam numbers:', error);
-    return NextResponse.json(
-      { error: 'Gagal menyimpan nomor ujian otomatis.' },
-      { status: 500 }
-    );
+    console.error('Error saving exam numbers/rooms:', error);
+    return NextResponse.json({ error: 'Gagal menyimpan nomor ujian / ruang.' }, { status: 500 });
   }
 }
-

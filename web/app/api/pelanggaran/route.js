@@ -69,6 +69,8 @@ export async function POST(request) {
     return NextResponse.json({
       violation: result.violation,
       locked: result.locked,
+      violationCount: result.violationCount,
+      maxViolations: result.maxViolations,
       ...(result.locked ? { message: `Sesi dikunci: telah mencapai batas ${result.maxViolations} pelanggaran.` } : {}),
     });
   } catch (err) {

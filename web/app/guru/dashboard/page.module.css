@@ -959,3 +959,156 @@
     display: none;
   }
 }
+
+/* ---- HP: panel rapat, meta siswa tidak terpotong ---- */
+.studentMeta {
+  flex-wrap: wrap;
+  column-gap: 6px;
+  row-gap: 0;
+}
+
+.studentMeta > span {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .header {
+    gap: var(--gap-tight, 6px);
+  }
+
+  .contentGrid {
+    gap: var(--gap-tight, 6px);
+  }
+
+  .studentPanel,
+  .detailPanel {
+    border-radius: var(--radius-md);
+  }
+
+  .panelHeader {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .panelFilters {
+    gap: 6px;
+  }
+
+  .smartFilterBar,
+  .selectionBar,
+  .bulkActionBar {
+    padding: 6px 10px;
+  }
+
+  .filterPill {
+    padding: 4px 10px;
+    font-size: var(--text-xs);
+  }
+
+  .studentCard {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .studentAvatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+
+  .detailInfo,
+  .violationSection {
+    padding: 10px 12px;
+  }
+
+  .violationItem {
+    padding: 6px 8px;
+    gap: 8px;
+  }
+
+  /* Petunjuk "Pilih Siswa" cukup ringkas di HP */
+  .detailPanel :global(.empty-state) {
+    padding: 16px 12px;
+  }
+
+  .detailPanel :global(.empty-state__icon svg) {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* ---- Gradasi sesi aktif di header: warna mengikuti status ---- */
+.headerSession {
+  --sc-from: var(--primary-100);
+  --sc-mid: var(--primary-50);
+  --sc-accent: var(--primary-600);
+  --sc-accent-2: var(--accent-500);
+
+  position: relative;
+  overflow: hidden;
+  padding: 6px 12px 6px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid color-mix(in srgb, var(--sc-accent) 25%, var(--border-color));
+  background:
+    radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, var(--sc-accent-2) 18%, transparent) 0%, transparent 60%),
+    linear-gradient(120deg, var(--sc-from) 0%, var(--sc-mid) 55%, var(--bg-primary) 100%);
+}
+
+.headerSession::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: linear-gradient(180deg, var(--sc-accent), var(--sc-accent-2));
+}
+
+.headerSession[data-status='active'] {
+  --sc-from: var(--success-100);
+  --sc-mid: var(--success-50);
+  --sc-accent: var(--success-600);
+}
+
+.headerSession[data-status='draft'] {
+  --sc-from: var(--warning-100);
+  --sc-mid: var(--warning-50);
+  --sc-accent: var(--warning-600);
+  --sc-accent-2: #f97316;
+}
+
+.headerSession[data-status='paused'] {
+  --sc-from: #ede9fe;
+  --sc-mid: #f5f3ff;
+  --sc-accent: #7c3aed;
+  --sc-accent-2: #db2777;
+}
+
+.headerSessionName {
+  color: var(--text-primary);
+}
+
+@media (max-width: 640px) {
+  .headerSession {
+    gap: 8px;
+    padding: 6px 10px 6px 12px;
+  }
+
+  /* Tombol aksi & alat mengisi satu baris penuh, tidak rata kiri berantakan */
+  .headerActions > :global(.btn),
+  .headerActions > .timeGroup {
+    flex: 1 1 auto;
+  }
+}
+
+/* Detail siswa kini tampil sebagai popup, jadi daftar peserta memakai lebar penuh */
+.contentGrid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.studentList {
+  max-height: none;
+}
+
+.studentCard:focus-visible {
+  outline: none;
+  box-shadow: inset var(--focus-ring);
+}
